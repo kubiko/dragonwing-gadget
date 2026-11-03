@@ -1,0 +1,34 @@
+name: rb3-gen2
+summary: Qualcomm RB3 gen 2 Development Kit
+description: |
+ Support files for booting Qualcomm RB3 Gen 2 Development Kit.
+ Boot chain: XBL -> TF-A BL2 (replaces Qualcomm TZ) -> TF-A BL31 + OP-TEE OS
+ + mainline U-Boot -> kernel.
+
+adopt-info: version
+type: gadget
+
+base: core26
+
+platforms:
+  arm64:
+    build-on: [amd64, arm64]
+    build-for: arm64
+
+contact: https://github.com/kubiko/qcs6490-gadget
+issues: https://github.com/kubiko/qcs6490-gadget/issues
+source-code: https://github.com/kubiko/qcs6490-gadget
+title: Qualcomm RB3 Gen 2 Dev kit gadget snap
+website: https://github.com/kubiko/qcs6490-gadget
+
+confinement: strict
+grade: stable
+
+# Min version to support ubootpart
+assumes:
+  - snapd2.76
+
+environment:
+  LD_LIBRARY_PATH: ${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}
+  PATH: ${SNAP}/bin:${PATH}
+
