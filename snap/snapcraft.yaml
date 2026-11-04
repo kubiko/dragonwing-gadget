@@ -41,6 +41,45 @@ apps:
       - network-bind
       - tee
 
+  # One p11-kit server per OP-TEE pkcs11 slot, on the socket of its pkcs11
+  # slot. Disabled until the tee and secure-storage plugs are connected, see
+  # the connect hooks.
+  p11-kit-server-0:
+    command: usr/bin/p11-kit-server start --provider optee --slot 0
+    stop-command: usr/bin/p11-kit-server stop --provider optee --slot 0
+    daemon: simple
+    install-mode: disable
+    after:
+      - tee-supplicant
+    plugs:
+      - tee
+    slots:
+      - pkcs11-optee-slot-0
+
+  p11-kit-server-1:
+    command: usr/bin/p11-kit-server start --provider optee --slot 1
+    stop-command: usr/bin/p11-kit-server stop --provider optee --slot 1
+    daemon: simple
+    install-mode: disable
+    after:
+      - tee-supplicant
+    plugs:
+      - tee
+    slots:
+      - pkcs11-optee-slot-1
+
+  p11-kit-server-2:
+    command: usr/bin/p11-kit-server start --provider optee --slot 2
+    stop-command: usr/bin/p11-kit-server stop --provider optee --slot 2
+    daemon: simple
+    install-mode: disable
+    after:
+      - tee-supplicant
+    plugs:
+      - tee
+    slots:
+      - pkcs11-optee-slot-2
+
 # Board specifics (TF-A platform, OP-TEE flavor, U-Boot defconfig, firmware
 # names, ...) live in board/board.conf, gadget.yaml and board/u-boot.config.
 # Parts source board/board.conf, so a branch for another QCS6490 board only
@@ -637,3 +676,12 @@ slots:
     interface: content
     write:
       - $SNAP_COMMON/lib/optee_armtz
+  pkcs11-optee-slot-0:
+    interface: pkcs11
+    pkcs11-socket: /run/p11-kit/optee-slot-0
+  pkcs11-optee-slot-1:
+    interface: pkcs11
+    pkcs11-socket: /run/p11-kit/optee-slot-1
+  pkcs11-optee-slot-2:
+    interface: pkcs11
+    pkcs11-socket: /run/p11-kit/optee-slot-2
