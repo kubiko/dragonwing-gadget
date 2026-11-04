@@ -1,0 +1,144 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0
+# Copyright (C) 2026 Canonical Ltd
+#
+# Sign the QCS6490 boot assets this gadget replaces: TF-A BL2 (tz partition)
+# and the FIP payload (uefi partition). Everything else comes already signed
+# from the Qualcomm flash bundle.
+#
+# Two modes of operation:
+#   sign:         at snap build time, sign unsigned boot assets
+#   sign-repack:  take an existing (unsigned) gadget snap, sign its boot assets
+#                 and repack it
+#
+# Two signer backends:
+#   qtestsign (default): https://github.com/msm8916-mainline/qtestsign, open
+#       source. Adds Qualcomm "test" signature, only boots on devices without
+#       firmware secure boot fuses blown.
+#   custom: run an executable you supply, for signing with production keys
+#       (e.g. Qualcomm sectools v2, which is not open source and therefore not
+#       part of this repository):
+#         <signer> <image-type: tz|uefi> <unsigned input> <signed output>
+#
+# Unsigned input assets are named <final name>.nonsecure, e.g.
+# tz.mbn.nonsecure -> tz.mbn
+
+# image type (qtestsign firmware type) by final file name, board.conf provides
+# the file names
+
+declare -A SIGN_TYPES
+
+print_help() {
+  cat <<HELP
+Usage: sign-boot-assets <sign|sign-repack> [options]
+
+  sign:         sign boot assets at build time
+  sign-repack:  repack existing unsigned gadget snap and sign its boot assets
+
+Common options:
+  --backend <qtestsign|custom>  signer backend, default qtestsign
+  --qtestsign <path>            path to qtestsign.py (backend qtestsign)
+  --signer <path>               signer executable (backend custom)
+  --workdir <dir>               work directory, temporary one if not given
+  --board-conf <path>           board configuration file
+  --help
+
+sign:
+  --in <dir>    directory with *.nonsecure boot assets
+  --out <dir>   directory to place signed boot assets
+
+sign-repack:
+  --gadget-snap <file>   gadget snap to repack
+HELP
+}
+
+die() { echo "sign-boot-assets: $*" >&2; exit 1; }
+
+sign_one() {
+  local type="${1}" in="${2}" out="${3}"
+  case "${BACKEND}" in
+    qtestsign)
+      python3 "${QTESTSIGN}" "-v${QTESTSIGN_VERSION}" "${type}" -o "${out}" "${in}" ;;
+    custom)
+      "${SIGNER}" "${type}" "${in}" "${out}" ;;
+  esac
+}
+
+sign_assets() {
+  local input_dir="${1}" output_dir="${2}" f name
+  mkdir -p "${output_dir}"
+  # an already signed snap has no inputs left, it must not pass as newly signed
+  for name in "${!SIGN_TYPES[@]}"; do
+    [ -e "${input_dir}/${name}.nonsecure" ] \
+      || die "no ${name}.nonsecure in ${input_dir}, nothing to sign (already signed?)"
+  done
+  for f in "${input_dir}"/*.nonsecure; do
+    [ -e "${f}" ] || continue
+    name="$(basename "${f}")"; name="${name%.nonsecure}"
+    [ -n "${SIGN_TYPES[${name}]:-}" ] || die "no signing type known for ${name}"
+    sign_one "${SIGN_TYPES[${name}]}" "${f}" "${output_dir}/${name}" \
+      || die "signing ${name} failed"
+    echo "signed ${name}"
+  done
+}
+
+OP="${1:-}"
+case "${OP}" in
+  sign|sign-repack) shift ;;
+  --help|-h|"") print_help; exit 0 ;;
+  *) print_help; die "unknown operation: ${OP}" ;;
+esac
+
+BACKEND="qtestsign"
+while [ -n "${1:-}" ]; do
+  case "${1}" in
+    --backend)     BACKEND="${2}"; shift ;;
+    --qtestsign)   QTESTSIGN="${2}"; shift ;;
+    --signer)      SIGNER="${2}"; shift ;;
+    --in)          IN_DIR="${2}"; shift ;;
+    --out)         OUT_DIR="${2}"; shift ;;
+    --gadget-snap) GADGET_SNAP="${2}"; shift ;;
+    --workdir)     WORK_DIR="${2}"; shift ;;
+    --board-conf)  BOARD_CONF="${2}"; shift ;;
+    --help|-h)     print_help; exit 0 ;;
+    *)             die "unknown argument: ${1}" ;;
+  esac
+  shift
+done
+
+
+if [ -z "${BOARD_CONF}" ]; then
+  echo "Missing board config file"
+  exit 1
+fi
+# shellcheck source=/dev/null
+. "${BOARD_CONF}"
+SIGN_TYPES["${FLASH_NAME_TZ}"]="tz"
+SIGN_TYPES["${FLASH_NAME_UEFI}"]="aboot"
+
+case "${BACKEND}" in
+  qtestsign) [ -f "${QTESTSIGN:-}" ] || die "--qtestsign <qtestsign.py> is required" ;;
+  custom)    [ -x "${SIGNER:-}" ] || die "--signer <executable> is required" ;;
+  *)         die "unknown backend: ${BACKEND}" ;;
+esac
+
+WORK_DIR="${WORK_DIR:-$(mktemp -d)}"
+
+if [ "${OP}" = "sign" ]; then
+  [ -d "${IN_DIR:-}" ] && [ -n "${OUT_DIR:-}" ] || die "sign needs --in <dir> and --out <dir>"
+  sign_assets "${IN_DIR}" "${OUT_DIR}"
+else
+  [ -f "${GADGET_SNAP:-}" ] || die "sign-repack needs --gadget-snap <file>"
+  rm -rf "${WORK_DIR}/snap"
+  unsquashfs -f -d "${WORK_DIR}/snap" "${GADGET_SNAP}" || die "cannot unpack ${GADGET_SNAP}"
+  # the unsigned inputs are kept next to the (unsigned) final names
+  sign_assets "${WORK_DIR}/snap/blobs" "${WORK_DIR}/snap/blobs"
+  rm -f "${WORK_DIR}/snap/blobs/"*.nonsecure
+  # the version's sec state: -unsigned becomes -test (qtestsign) or -secure
+  case "${BACKEND}" in
+    qtestsign) sec_state=test ;;
+    *)         sec_state=secure ;;
+  esac
+  sed -i "s/^version: \(.*\)-unsigned\(.*\)/version: \1-${sec_state}\2/" "${WORK_DIR}/snap/meta/snap.yaml"
+  snap pack "${WORK_DIR}/snap"
+fi
