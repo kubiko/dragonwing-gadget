@@ -1,0 +1,26 @@
+#!/bin/sh
+
+# Helper script to generate device unique RSA key pair, derived from hashed CPU id
+# Hashed CPU id serves as seed to the key derivation which is HUK, TA bound
+
+set -eu
+
+serial_number="/sys/devices/soc1/serial_number"
+# get CPU id hash and pass it to the rsa key manager
+cpu_id=$(cat "${serial_number}")
+if [ -z "${cpu_id}" ]; then
+  echo "no CPU id to derive the key from" >&2
+  exit 1
+fi
+cpu_id_sha=$(sha512sum "${serial_number}" | awk '{print $1}')
+hw_id_pub_key=$("${SNAP}/usr/bin/rsa-key-manager" \
+                                     --action get-pubkey \
+                                     --algo rsa \
+                                     --key-size 2048 \
+                                     --seed-hex "${cpu_id_sha}")
+
+if [ -z "${hw_id_pub_key}" ]; then
+  echo "rsa-key-manager returned no key" >&2
+  exit 1
+fi
+snapctl set registration.device-hw-id-key="${hw_id_pub_key}"

@@ -80,6 +80,14 @@ apps:
     slots:
       - pkcs11-optee-slot-2
 
+  generate-hw-id-key:
+    command: usr/bin/generate-hw-id-key
+    daemon: oneshot
+    install-mode: disable
+    plugs:
+      - hardware-observe
+      - tee
+
 # Board specifics (TF-A platform, OP-TEE flavor, U-Boot defconfig, firmware
 # names, ...) live in board/board.conf, gadget.yaml and board/u-boot.config.
 # Parts source board/board.conf, so a branch for another QCS6490 board only
