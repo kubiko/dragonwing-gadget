@@ -1,7 +1,7 @@
-name: rb3-gen2
-summary: Qualcomm RB3 gen 2 Development Kit
+name: rubik-pi3
+summary: Rubik Pi 3 (Qualcomm QCS6490)
 description: |
- Support files for booting Qualcomm RB3 Gen 2 Development Kit.
+ Support files for booting the Rubik Pi 3 (Qualcomm QCS6490).
  Boot chain: XBL -> TF-A BL2 (replaces Qualcomm TZ) -> TF-A BL31 + OP-TEE OS
  + U-Boot -> kernel.
 
@@ -18,7 +18,7 @@ platforms:
 contact: https://github.com/kubiko/qcs6490-gadget
 issues: https://github.com/kubiko/qcs6490-gadget/issues
 source-code: https://github.com/kubiko/qcs6490-gadget
-title: Qualcomm RB3 Gen 2 Dev kit gadget snap
+title: Rubik Pi 3 gadget snap
 website: https://github.com/kubiko/qcs6490-gadget
 
 confinement: strict
