@@ -32,3 +32,20 @@ environment:
   LD_LIBRARY_PATH: ${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}
   PATH: ${SNAP}/bin:${PATH}
 
+apps:
+
+# Board specifics (TF-A platform, OP-TEE flavor, U-Boot defconfig, firmware
+# names, ...) live in board/board.conf, gadget.yaml, board/u-boot.config and
+# board/u-boot.env. Parts source board/board.conf, so a branch for another
+# QCS6490 board only touches those files.
+parts:
+  # ---------------------------------------------------------------- OP-TEE
+  dev-pub-keys:
+    plugin: dump
+    source: https://git.launchpad.net/~ondrak/+git/dev-keys
+    source-type: git
+    source-branch: master
+    organize:
+      '*': keys/
+    prime:
+      - -*
