@@ -302,6 +302,20 @@ parts:
       - ubootpart.sel
       - ubootpart.conf
 
+  # ---------------------------------------------------------------- TF-A
+  qtisec:
+    # Qualcomm proprietary secure library TF-A links in (pulled, not built)
+    plugin: nil
+    override-pull: |
+      craftctl default
+      wget -O libqtisec.a \
+        "https://github.com/coreboot/qc_blobs/raw/33cc4f2fd8d9529c4231564d7a30a00c06b213de/sc7280/qtiseclib/libqtisec.a"
+      echo "6860dda0701c8709530608cc0e5a61b76484ae16cb673ba9a23510cf4b3d57bf  libqtisec.a" | sha256sum -c -
+    override-build: |
+      install -m 644 -D libqtisec.a "${CRAFT_PART_INSTALL}/qtisec/libqtisec.a"
+    prime:
+      - -*
+
 build-packages:
   - bison
   - build-essential
@@ -322,6 +336,7 @@ build-packages:
   - python3-setuptools
   - swig
   - uuid-dev:${CRAFT_ARCH_BUILD_FOR}
+  - wget
   - zlib1g-dev
   - on amd64:
     - gcc-${CRAFT_ARCH_TRIPLET_BUILD_FOR}
