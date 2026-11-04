@@ -354,6 +354,17 @@ parts:
     prime:
       - -*
 
+  # ------------------------------------------------------------ signing
+  qtestsign:
+    plugin: dump
+    source: https://github.com/msm8916-mainline/qtestsign.git
+    source-type: git
+    source-commit: 0eef3b552b1ada848f22bad38ab2e40407307c5b
+    organize:
+      '*': qtestsign/
+    prime:
+      - -*
+
 build-packages:
   - bison
   - build-essential
