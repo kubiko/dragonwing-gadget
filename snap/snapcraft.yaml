@@ -316,6 +316,44 @@ parts:
     prime:
       - -*
 
+  arm-trusted-firmware:
+    after:
+      - optee-os
+      - u-boot
+      - qtisec
+    plugin: nil
+    source: https://github.com/ARM-software/arm-trusted-firmware.git
+    source-type: git
+    source-tag: v2.15.0
+    source-depth: 1
+    build-environment:
+      - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - PATH: "/usr/lib/ccache:${PATH}"
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      make PLAT="${TFA_PLAT}" \
+           SPD=opteed \
+           QTISECLIB_PATH="${CRAFT_STAGE}/qtisec/libqtisec.a" \
+           BL32="${CRAFT_STAGE}/tee-raw.bin" \
+           BL33="${CRAFT_STAGE}/u-boot.bin" \
+           -j${CRAFT_PARALLEL_BUILD_COUNT} \
+           fip all
+
+      build_dir="${CRAFT_PART_BUILD}/build/${TFA_PLAT}/release"
+      # BL2 replaces the Qualcomm tz image, signed (as tz) in the sign-assets part
+      install -m 644 "${build_dir}/bl2/bl2.elf" \
+              "${CRAFT_PART_INSTALL}/${FLASH_NAME_TZ}.nonsecure"
+
+      # wrap the FIP into an ELF XBL can load, same as tools/qti/generate_fip_elf.sh
+      # without its signing step (done in the sign-assets part)
+      ${CROSS_COMPILE}objcopy -I binary -B aarch64 -O elf64-littleaarch64 \
+          "${build_dir}/fip.bin" fip.o
+      ${CROSS_COMPILE}ld fip.o -o "${CRAFT_PART_INSTALL}/${FLASH_NAME_UEFI}.nonsecure" \
+          -EL -T tools/qti/fip-elf.lds \
+          --defsym=ELFENTRY="${TFA_FIP_ELF_ADDR}" -Ttext="${TFA_FIP_ELF_ADDR}"
+    prime:
+      - -*
+
 build-packages:
   - bison
   - build-essential
