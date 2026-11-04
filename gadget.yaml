@@ -113,6 +113,31 @@ volumes:
         type: F462E0EA-A20E-4B10-867A-2D4455366548
         size: 524288
 
+  # LUN 3: OTP LUN (cdt, ddr, usb firmware)
+  ufs-lun3:
+    schema: gpt
+    structure:
+      - name: ALIGN_TO_128K_1
+        offset: 24576
+        type: FDE1604B-D68B-4BD4-973D-962AE7A1ED88
+        size: 106496
+      - name: cdt
+        offset: 131072
+        type: A19F205F-CCD8-4B6D-8F1E-2D9BC24CFFB1
+        size: 131072
+      - name: usb_fw
+        offset: 262144
+        type: 3C3DDB5E-314A-44E7-93E3-62D519D7B4BB
+        size: 1M
+      - name: ddr_a
+        offset: 1310720
+        type: 20A0C19C-286A-42FA-9CE7-F64C3226A794
+        size: 1M
+      - name: ddr_b
+        offset: 2359296
+        type: 325DEF02-1305-44A3-AA8D-AC82FEBE220E
+        size: 1M
+
 defaults:
   # system retention settings
   system:
