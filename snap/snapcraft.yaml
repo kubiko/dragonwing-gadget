@@ -3,7 +3,7 @@ summary: Qualcomm RB3 gen 2 Development Kit
 description: |
  Support files for booting Qualcomm RB3 Gen 2 Development Kit.
  Boot chain: XBL -> TF-A BL2 (replaces Qualcomm TZ) -> TF-A BL31 + OP-TEE OS
- + mainline U-Boot -> kernel.
+ + U-Boot -> kernel.
 
 adopt-info: version
 type: gadget
@@ -35,9 +35,9 @@ environment:
 apps:
 
 # Board specifics (TF-A platform, OP-TEE flavor, U-Boot defconfig, firmware
-# names, ...) live in board/board.conf, gadget.yaml, board/u-boot.config and
-# board/u-boot.env. Parts source board/board.conf, so a branch for another
-# QCS6490 board only touches those files.
+# names, ...) live in board/board.conf, gadget.yaml and board/u-boot.config.
+# Parts source board/board.conf, so a branch for another QCS6490 board only
+# touches those files and the name.
 parts:
   # ---------------------------------------------------------------- OP-TEE
   dev-pub-keys:
@@ -153,15 +153,176 @@ parts:
       make -C ${CRAFT_STAGE}/optee-uc-fde O=${CRAFT_PART_BUILD}/out rsa-key-manager
       make -C ${CRAFT_STAGE}/optee-uc-fde O=${CRAFT_PART_BUILD}/out rsa-key-manager install
 
+  # ---------------------------------------------------------------- U-Boot
+  u-boot:
+    after:
+      - dev-pub-keys
+    plugin: nil
+    source: https://git.launchpad.net/~ondrak/+git/u-boot
+    source-type: git
+    source-branch: qcm-uc
+    source-depth: 1
+    build-environment:
+      - CC: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-gcc"
+      - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - PATH: "/usr/lib/ccache:${PATH}"
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+
+      # The partition of a name in gadget.yaml, as "<LUN>:<number>"
+      part() {
+        "${CRAFT_PROJECT_DIR}/tools/gen-partition-xml.py" \
+            --gadget "${CRAFT_PROJECT_DIR}/gadget.yaml" --partition-number "${1}"
+      }
+
+      # public part of the kernel signing key, for the FIT signature check
+      cp -f "${CRAFT_STAGE}/keys/u-boot-fit-pubkey.dtsi" arch/arm/dts/u-boot-fit-pubkey.dtsi
+      # what Ubuntu Core adds to U-Boot's device tree (CONFIG_DEVICE_TREE_INCLUDES)
+      cp -f "${CRAFT_PROJECT_DIR}/board/u-boot-ubuntu-core.dtsi" arch/arm/dts/ubuntu-core-u-boot.dtsi
+
+      # preseed EFI keys
+      python3 tools/efivar.py set -i ubootefi.var -n pk  -d "${CRAFT_STAGE}/keys/PK.esl"  -t file
+      python3 tools/efivar.py set -i ubootefi.var -n kek -d "${CRAFT_STAGE}/keys/KEK.esl" -t file
+      python3 tools/efivar.py set -i ubootefi.var -n db  -d "${CRAFT_STAGE}/keys/db.esl"  -t file
+
+      env_part=$(part "${BOOT_STATE_PARTITION}")
+      sed -e "s|@BL33_BASE@|${TFA_BL33_BASE}|" -e "s|@ENV_PARTITION@|${env_part}|" \
+          "${CRAFT_PROJECT_DIR}/board/u-boot.config" > "${CRAFT_PART_BUILD}/snap.config"
+
+      # The secure boot state U-Boot asks TrustZone for (QCOM_SECBOOT_STATE): TF-A
+      # does not implement the call, U-Boot takes the unknown answer for a locked
+      # device and boots with panic=-1. Boot assets signed with qtestsign only boot
+      # on a device without secure boot fused, so for those U-Boot does not ask.
+      # FIT signatures stay required either way. BOARD_EARLY_INIT_F and
+      # DISABLE_CONSOLE, which QCOM_SECBOOT_STATE selects and implies, keep their
+      # values without it: its board_early_init_f() is the only one there is.
+      if [ "${QCS6490_GADGET_SNAP_SIGN:-qtestsign}" = "qtestsign" ]; then
+        printf '%s\n' "# CONFIG_QCOM_SECBOOT_STATE is not set" \
+            "# CONFIG_BOARD_EARLY_INIT_F is not set" \
+            "# CONFIG_DISABLE_CONSOLE is not set" >> "${CRAFT_PART_BUILD}/snap.config"
+      else
+        echo "CONFIG_QCOM_SECBOOT_STATE=y" >> "${CRAFT_PART_BUILD}/snap.config"
+      fi
+
+      # The board's defconfig, the fragments of the tree and the gadget's are one
+      # defconfig, which Kconfig evaluates at once, as any defconfig of the tree:
+      # merged into a .config, the defaults the board's defconfig wrote would
+      # stay, and what the policy turns off would come back
+      {
+        echo "#include \"${UBOOT_DEFCONFIG}\""
+        for fragment in ${UBOOT_TREE_FRAGMENTS} snap.config; do
+          echo "#include \"../${fragment}\""
+        done
+      } > configs/snap_defconfig
+      # the preprocessor reads it: a comment starting with a directive's name
+      # would be one
+      if grep -nE '^#[[:space:]]*(if|ifdef|ifndef|elif|else|endif|define|undef|include|error|warning|line|pragma|ident)([^[:alnum:]_]|$)' snap.config; then
+        echo "U-Boot config: a comment of snap.config reads as a preprocessor directive"
+        exit 1
+      fi
+      make snap_defconfig
+      # Kconfig drops a fragment line it cannot apply (an unmet dependency, a
+      # renamed option) without an error: every line has to be in the final config
+      for fragment in ${UBOOT_TREE_FRAGMENTS} snap.config; do
+        while read -r line; do
+          case "${line}" in
+            CONFIG_*) grep -qxF "${line}" .config ;;
+            "# CONFIG_"*" is not set") opt="${line#\# }"; ! grep -q "^${opt%% *}=" .config ;;
+            *) true ;;
+          esac || { echo "U-Boot config lost \"${line}\" of ${fragment}"; exit 1; }
+        done < "${fragment}"
+      done
+
+      # The Ubuntu Core boot env is the gadget's, board/u-boot.env, in the board
+      # directory of U-Boot, which builds it into its default env
+      # (CONFIG_ENV_SOURCE_FILE of board/u-boot.config). The partitions it boots
+      # from are those of gadget.yaml, on LUN 0, which U-Boot sees as SCSI
+      # device 0, and the FIT and its configuration are the board's.
+      vendor=$(sed -n 's/^CONFIG_SYS_VENDOR="\(.*\)"$/\1/p' .config)
+      board=$(sed -n 's/^CONFIG_SYS_BOARD="\(.*\)"$/\1/p' .config)
+      env_source=$(sed -n 's/^CONFIG_ENV_SOURCE_FILE="\(.*\)"$/\1/p' .config)
+      [ -n "${board}" ] && [ -n "${env_source}" ] || {
+        echo "U-Boot has no board directory or env source file for the boot env"; exit 1
+      }
+      uc_env="board/${vendor:+${vendor}/}${board}/${env_source}.env"
+      mkdir -p "$(dirname "${uc_env}")"
+      cp -f "${CRAFT_PROJECT_DIR}/board/u-boot.env" "${uc_env}"
+      for name in $(grep -o '@PART:[a-z0-9-]*@' "${uc_env}" | sort -u | sed 's/^@PART:\(.*\)@$/\1/'); do
+        number=$(part "${name}")
+        [ "${number%%:*}" = 0 ] || { echo "${name} is not on LUN 0, which the boot env boots from"; exit 1; }
+        sed -i "s|@PART:${name}@|${number#*:}|g" "${uc_env}"
+      done
+      [ -n "${UBOOT_FIT_IMAGE}" ] && [ -n "${UBOOT_FIT_CONFIG}" ] || {
+        echo "board/board.conf sets no UBOOT_FIT_IMAGE or UBOOT_FIT_CONFIG"; exit 1
+      }
+      sed -i -e "s|@FIT_IMAGE@|${UBOOT_FIT_IMAGE}|g" \
+             -e "s|@FIT_CONFIG@|${UBOOT_FIT_CONFIG}|g" "${uc_env}"
+      if grep -v '^\s*/\?\*' "${uc_env}" | grep -E '@(PART:[^@]*|FIT_IMAGE|FIT_CONFIG)@'; then
+        echo "${uc_env} has placeholders the gadget does not fill in"; exit 1
+      fi
+
+      # The env builds the kernel command line, append the board's extra options
+      # to every "setenv bootargs" of it
+      if [ -n "${UBOOT_EXTRA_BOOTARGS}" ]; then
+        case "${UBOOT_EXTRA_BOOTARGS}" in
+          *'"'*) echo "UBOOT_EXTRA_BOOTARGS cannot have a double quote"; exit 1 ;;
+        esac
+        extra=$(printf '%s' "${UBOOT_EXTRA_BOOTARGS}" | sed 's/[\\&|]/\\&/g')
+        sed -i -E "s|^(\s*setenv bootargs \".*)\";$|\1 ${extra}\";|" "${uc_env}"
+        lines=$(grep -c 'setenv bootargs ' "${uc_env}" || true)
+        added=$(grep -cF " ${UBOOT_EXTRA_BOOTARGS}\";" "${uc_env}" || true)
+        if [ "${lines}" -eq 0 ] || [ "${added}" -ne "${lines}" ]; then
+          echo "Cannot add ${UBOOT_EXTRA_BOOTARGS} to the kernel command line in ${uc_env}"; exit 1
+        fi
+      fi
+
+      # Add GIT revision to the local version
+      head=$(git rev-parse --verify --short HEAD 2> /dev/null)
+      printf "%s" "-snap+g${head}" > .scmversion
+
+      make -j${CRAFT_PARALLEL_BUILD_COUNT}
+
+      size=$(stat -c %s u-boot.bin)
+      if [ "${size}" -gt $((TFA_BL33_SIZE)) ]; then
+        echo "U-Boot (${size} bytes) does not fit BL33 region (${TFA_BL33_SIZE})"
+        exit 1
+      fi
+      install -m 644 u-boot.bin "${CRAFT_PART_INSTALL}/u-boot.bin"
+
+      # Create files required for snapd to boot u-boot devices (ubootpart).
+      # Size of one copy has to match snapd DefaultRedundantEnvSize (8192)
+      # and CONFIG_ENV_SIZE. The reference env tells snapd what the boot env
+      # loads and snapd cannot see: the FIT of device trees of the board in
+      # the kernel snap, which the FDE TA v2 measures and the kernel-on-boot
+      # toggle copies. snapd never copies it into the device's env.
+      touch "${CRAFT_PART_INSTALL}/ubootpart.conf"
+      printf 'dtbs_filename=%s\n' "${UBOOT_FIT_IMAGE}" | ./tools/mkenvimage -r -s 8192 \
+          -o "${CRAFT_PART_INSTALL}/ubootpart.sel" -
+    prime:
+      - ubootpart.sel
+      - ubootpart.conf
+
 build-packages:
+  - bison
   - build-essential
+  - device-tree-compiler
+  - flex
+  - libgnutls28-dev
   - libjson-c-dev:${CRAFT_ARCH_BUILD_FOR}
+  - libssl-dev
+  - libxml2-dev
   - pkgconf
   - python3
   - python3-cryptography
+  - python3-openssl
   - python3-pycryptodome
   - python3-pyelftools
+  - python3-jsonschema
+  - python3-yaml
+  - python3-setuptools
+  - swig
   - uuid-dev:${CRAFT_ARCH_BUILD_FOR}
+  - zlib1g-dev
   - on amd64:
     - gcc-${CRAFT_ARCH_TRIPLET_BUILD_FOR}
     - libc6-dev-${CRAFT_ARCH_BUILD_FOR}-cross

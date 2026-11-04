@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * What Ubuntu Core adds to U-Boot's device tree of the board, which the u-boot
+ * part puts with U-Boot's device trees as ubuntu-core-u-boot.dtsi
+ * (CONFIG_DEVICE_TREE_INCLUDES of board/u-boot.config).
+ */
+
+/ {
+	/*
+	 * OP-TEE runs in the secure world of these boards: U-Boot reaches it
+	 * through this node, and copies it to the kernel's device tree, with the
+	 * reserved-memory nodes named optee* OP-TEE added for its own memory.
+	 */
+	firmware {
+		optee {
+			compatible = "linaro,optee-tz";
+			method = "smc";
+		};
+	};
+
+	/* the key FIT signatures, of dtbs/dtbs-<soc>.img, are checked with */
+	signature {
+		required-mode = "any";
+		fit-key {
+			required = "conf";
+			algo = "sha256,rsa2048";
+			key-name-hint = "dev-fit-key";
+#include "u-boot-fit-pubkey.dtsi"
+		};
+	};
+};
