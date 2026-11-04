@@ -5,7 +5,7 @@ description: |
  Boot chain: XBL -> TF-A BL2 (replaces Qualcomm TZ) -> TF-A BL31 + OP-TEE OS
  + U-Boot -> kernel.
 
-adopt-info: version
+adopt-info: sign-assets
 type: gadget
 
 base: core26
@@ -38,6 +38,10 @@ apps:
 # names, ...) live in board/board.conf, gadget.yaml and board/u-boot.config.
 # Parts source board/board.conf, so a branch for another QCS6490 board only
 # touches those files and the name.
+#
+# Build time environment variables (absolute paths or URLs):
+#   QCS6490_GADGET_SNAP_SIGN         qtestsign (default) | custom | none
+#   QCS6490_GADGET_SNAP_SIGNER       signer executable for `custom`
 parts:
   # ---------------------------------------------------------------- OP-TEE
   dev-pub-keys:
@@ -364,6 +368,69 @@ parts:
       '*': qtestsign/
     prime:
       - -*
+
+  sign-assets:
+    # Signing is a separate step so the signer can be replaced, see
+    # sign-boot-assets and README.
+    after:
+      - arm-trusted-firmware
+      - qtestsign
+    plugin: nil
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      # Version: <series><gadget flavour>-<gadget version>-<sec state>
+      #   series: of the build base, e.g. 26
+      #   gadget_flavour: empty, or "-ab" for the A/B boot gadget
+      #   version: main gadget version
+      #   sec_state: how the boot assets are signed: "test" (qtestsign, boots
+      #     only a device without secure boot fused), "secure" (custom signer)
+      #     or "unsigned"
+      gadget_flavour=""
+      version="1"
+      . /etc/os-release
+      VERSION="${VERSION_ID%%.*}${gadget_flavour}-${version}"
+      sign="${QCS6490_GADGET_SNAP_SIGN:-qtestsign}"
+      mkdir -p "${CRAFT_PART_INSTALL}/blobs"
+
+      sec_state=unsigned
+      case "${sign}" in
+        qtestsign)
+          "${CRAFT_PROJECT_DIR}/snap/local/sign-boot-assets" sign \
+              --backend qtestsign \
+              --qtestsign "${CRAFT_STAGE}/qtestsign/qtestsign.py" \
+              --in "${CRAFT_STAGE}" --out "${CRAFT_PART_INSTALL}/blobs" \
+              --workdir "${CRAFT_PART_BUILD}" \
+              --board-conf "${CRAFT_PROJECT_DIR}/board/board.conf"
+          sec_state=test
+          ;;
+        custom)
+          "${CRAFT_PROJECT_DIR}/snap/local/sign-boot-assets" sign \
+              --backend custom \
+              --signer "${QCS6490_GADGET_SNAP_SIGNER:?QCS6490_GADGET_SNAP_SIGNER is not set}" \
+              --in "${CRAFT_STAGE}" --out "${CRAFT_PART_INSTALL}/blobs" \
+              --workdir "${CRAFT_PART_BUILD}" \
+              --board-conf "${CRAFT_PROJECT_DIR}/board/board.conf"
+          sec_state=secure
+          ;;
+        none) ;;
+        *) echo "Unknown QCS6490_GADGET_SNAP_SIGN: ${sign}"; exit 1 ;;
+      esac
+
+      if [ "${sec_state}" != unsigned ]; then
+        craftctl set version="${VERSION}-${sec_state}"
+      else
+        # keep the unsigned assets so the snap can be signed later with
+        # `sign-boot-assets sign-repack`
+        echo "!! Boot assets are not signed, produced snap won't boot unless"
+        echo "!! the device accepts unsigned images or is signed later"
+        for name in "${FLASH_NAME_TZ}" "${FLASH_NAME_UEFI}"; do
+          cp "${CRAFT_STAGE}/${name}.nonsecure" "${CRAFT_PART_INSTALL}/blobs/${name}.nonsecure"
+          cp "${CRAFT_STAGE}/${name}.nonsecure" "${CRAFT_PART_INSTALL}/blobs/${name}"
+        done
+        craftctl set version="${VERSION}-unsigned"
+      fi
+    stage:
+      - blobs/
 
 build-packages:
   - bison
