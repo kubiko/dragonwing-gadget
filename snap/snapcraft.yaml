@@ -59,3 +59,83 @@ parts:
       '*': optee-uc-fde/
     prime:
       - -*
+
+  optee-os:
+    after:
+      - optee-uc-fde
+      - dev-pub-keys
+    plugin: nil
+    source: https://github.com/OP-TEE/optee_os.git
+    source-type: git
+    source-tag: 4.11.0
+    source-depth: 1
+    build-environment:
+      - PATH: "/usr/lib/ccache:${PATH}"
+      - ARCH: "arm"
+      - CFG_ARM64_core: "y"
+      - CFG_USER_TA_TARGETS: "ta_arm64"
+      - CFG_TEE_CORE_LOG_LEVEL: "1"
+      - CFG_TEE_TA_LOG_LEVEL: "1"
+      - CFG_TEE_BENCHMARK: "n"
+      - CFG_TEE_CORE_DEBUG: "n"
+      - CFG_TA_TEST: "n"
+      - CFG_TA_BENCHMARK: "n"
+      - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - CROSS_COMPILE_core: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - CROSS_COMPILE_ta_arm64: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - DEBUG: "0"
+      - PYTHON: "/usr/bin/python3"
+      - PYTHONHOME: "/usr"
+      - PYTHON_VERSION: $(python3 -c 'import sysconfig; print(sysconfig.get_python_version())')
+      - PYTHONPATH: /usr/lib/python${PYTHON_VERSION}:/usr/lib/python${PYTHON_VERSION}/lib-dynload:/usr/lib/python3/dist-packages
+      - PYTHONIOENCODING: utf-8
+      - TA_PUBLIC_KEY: "${CRAFT_STAGE}/keys/ta_public.pem"
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      # add optee-uc-fde TA
+      cp -r "${CRAFT_STAGE}/optee-uc-fde/ta/fde_key_handler" "${CRAFT_PART_BUILD}/ta"
+
+      make O="${CRAFT_PART_BUILD}/out" \
+           PLATFORM="${OPTEE_PLATFORM}" \
+           PLATFORM_FLAVOR="${OPTEE_PLATFORM_FLAVOR}" \
+           -j$(nproc)
+      # build again with early TAs
+      make O="${CRAFT_PART_BUILD}/out" \
+           PLATFORM="${OPTEE_PLATFORM}" \
+           PLATFORM_FLAVOR="${OPTEE_PLATFORM_FLAVOR}" \
+           -j$(nproc) \
+           CFG_EARLY_TA=y \
+           EARLY_TA_PATHS="out/ta/pkcs11/fd02c9da-306c-48c7-a49c-bbd827ae86ee.stripped.elf \
+                  out/ta/fde_key_handler/fd1b2a86-3668-11eb-adc1-0242ac120002.stripped.elf"
+
+      # TF-A loads BL32 into a fixed size region, make sure we still fit
+      size=$(stat -c %s "${CRAFT_PART_BUILD}/out/core/tee-raw.bin")
+      if [ "${size}" -gt $((TFA_BL32_SIZE)) ]; then
+        echo "OP-TEE (${size} bytes) does not fit BL32 region (${TFA_BL32_SIZE})"
+        exit 1
+      fi
+      install -m 644 "${CRAFT_PART_BUILD}/out/core/tee-raw.bin" "${CRAFT_PART_INSTALL}/tee-raw.bin"
+    prime:
+      - -*
+
+build-packages:
+  - build-essential
+  - python3
+  - python3-cryptography
+  - python3-pycryptodome
+  - python3-pyelftools
+  - on amd64:
+    - gcc-${CRAFT_ARCH_TRIPLET_BUILD_FOR}
+    - libc6-dev-${CRAFT_ARCH_BUILD_FOR}-cross
+    - uuid-dev
+  - on arm64:
+    - gcc
+
+package-repositories:
+   - type: apt
+     architectures: [$CRAFT_ARCH_BUILD_FOR]
+     formats: [deb, deb-src]
+     components: [main]
+     suites: [resolute, resolute-updates, resolute-backports]
+     key-id: F6ECB3762474EDA9D21B7022871920D1991BC93C
+     url: http://ports.ubuntu.com/ubuntu-ports
