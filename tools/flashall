@@ -1,0 +1,85 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0
+# Flash the board over EDL (USB) with qdl (https://github.com/linux-msm/qdl).
+# Run from the unpacked gadget snap `blobs/` directory, with the images
+# uc-image created for the gadget partitions (ubuntu-seed.img,
+# ubuntu-boot-state.img, partner.img, secure-storage.img) copied next to this script.
+#
+# Put the board in EDL mode first (see board documentation), then:
+#   ./flashall [--lun0-only | --firmware-only] [-- extra qdl options]
+set -eu
+cd "$(dirname "${0}")"
+
+mode=all
+while [ $# -gt 0 ]; do
+  case "${1}" in
+    --lun0-only)     mode=lun0 ;;
+    --firmware-only) mode=firmware ;;
+    --help|-h)       sed -n '2,10p' "$0"; exit 0 ;;
+    --)              shift; break ;;
+    *)               echo "unknown option ${1}"; exit 1 ;;
+  esac
+  shift
+done
+
+command -v qdl >/dev/null || { echo "qdl not found in PATH"; exit 1; }
+[ -e prog_firehose_ddr.elf ] || { echo "missing prog_firehose_ddr.elf"; exit 1; }
+
+programs=()
+for p in rawprogram*.xml; do
+  lun="${p#rawprogram}"; lun="${lun%.xml}"
+  case "${mode}:${lun}" in
+    lun0:0|firmware:[1-9]*|all:*) programs+=("${p}" "patch${lun}.xml") ;;
+  esac
+done
+[ ${#programs[@]} -gt 0 ] || { echo "no rawprogram files for mode ${mode}"; exit 1; }
+
+# every file the selected rawprogram files reference must exist, qdl fails late
+missing=0
+for p in "${programs[@]}"; do
+  case "${p}" in rawprogram*)
+    for f in $(grep -o 'filename="[^"]\+"' "${p}" | cut -d'"' -f2); do
+      [ -e "${f}" ] || { echo "missing image ${f} (${p})"; missing=1; }
+    done ;;
+  esac
+done
+[ ${missing} -eq 0 ] || exit 1
+
+# The rawprogram files mark the images uc-image provides sparse="true", as it
+# writes filesystem images sparse (Android sparse format, magic 0xed26ff3a).
+# qdl unpacks a sparse image only for a sparse="true" entry, and writes a file
+# that is not sparse as it is only when it has the partition's size. So the
+# flag of each entry is set from the file it names, in copies of the rawprogram
+# files when that changes any; qdl finds the images here with --include. The
+# copies stay in this directory: qdl from the snap store cannot read /tmp.
+is_sparse() {
+  [ "$(head -c 4 "${1}" | od -An -tx1 | tr -d ' \n')" = "3aff26ed" ]
+}
+tmp=""
+args=()
+for p in "${programs[@]}"; do
+  case "${p}" in rawprogram*)
+    changes=()
+    for f in $(grep -o 'filename="[^"]\+"' "${p}" | cut -d'"' -f2 | sort -u); do
+      if is_sparse "${f}"; then want=true; else want=false; fi
+      if grep "filename=\"${f}\"" "${p}" | grep -q "sparse=\"$([ ${want} = true ] && echo false || echo true)\""; then
+        changes+=("${f}:${want}")
+      fi
+    done
+    if [ ${#changes[@]} -gt 0 ]; then
+      [ -n "${tmp}" ] || { tmp="$(mktemp -d "${PWD}/flashall-sparse.XXXXXX")"; trap 'rm -rf "${tmp}"' EXIT; }
+      cp "${p}" "${tmp}/${p}"
+      for c in "${changes[@]}"; do
+        f="${c%:*}"; want="${c##*:}"
+        echo "${f}: sparse=${want}"
+        sed -i "/filename=\"${f//./\\.}\"/s/sparse=\"[a-z]*\"/sparse=\"${want}\"/" "${tmp}/${p}"
+      done
+      args+=("${tmp}/${p}")
+      continue
+    fi ;;
+  esac
+  args+=("${p}")
+done
+[ -z "${tmp}" ] || set -- --include "${PWD}" "$@"
+
+qdl --storage ufs "$@" prog_firehose_ddr.elf "${args[@]}"
