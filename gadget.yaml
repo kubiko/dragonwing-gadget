@@ -125,6 +125,8 @@ volumes:
         offset: 131072
         type: A19F205F-CCD8-4B6D-8F1E-2D9BC24CFFB1
         size: 131072
+        content:
+          - image: blobs/cdt.bin
       - name: usb_fw
         offset: 262144
         type: 3C3DDB5E-314A-44E7-93E3-62D519D7B4BB
