@@ -373,6 +373,31 @@ volumes:
         type: 21ADB864-C9E7-4C76-BE68-568E20C58439
         size: 34226176
 
+  # LUN 5: Protected read-write LUN (modem storage, persist)
+  ufs-lun5:
+    schema: gpt
+    structure:
+      - name: modemst1
+        offset: 24576
+        type: EBBEADAF-22C9-E33B-8F5D-0E81686A68CB
+        size: 3M
+      - name: modemst2
+        offset: 3170304
+        type: 0A288B1F-22C9-E33B-8F5D-0E81686A68CB
+        size: 3M
+      - name: fsg
+        offset: 6316032
+        type: 638FF8E2-22C9-E33B-8F5D-0E81686A68CB
+        size: 3M
+      - name: fsc
+        offset: 9461760
+        type: 57B90A16-22C9-E33B-8F5D-0E81686A68CB
+        size: 131072
+      - name: persist
+        offset: 9592832
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 30M
+
 defaults:
   # system retention settings
   system:
