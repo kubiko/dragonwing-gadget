@@ -1,7 +1,9 @@
-# Qualcomm QCS6490 gadget snap (RB3 Gen 2)
+# Rubik Pi 3 gadget snap (Qualcomm QCS6490)
 
-Ubuntu Core gadget snap for the Qualcomm RB3 Gen 2 development kit (QCS6490 /
-QCM6490 / Kodiak / SC7280).
+Ubuntu Core gadget snap for the [Rubik Pi 3](https://www.rubikpi.ai/) (QCS6490 /
+QCM6490 / Kodiak / SC7280), snap name `rubik-pi3`. It is the gadget for the
+Qualcomm RB3 Gen 2 development kit with the board's boot assets, U-Boot build and
+LUN 6 added.
 
 ## Boot chain
 
@@ -15,12 +17,13 @@ PBL -> XBL (Qualcomm, prebuilt) -> TF-A BL2   [tz partition]      replaces Qualc
 | component | source | built here |
 |---|---|---|
 | OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `kodiak`) | upstream | yes |
-| TF-A v2.15.0 (`PLAT=rb3gen2`, `SPD=opteed`) | upstream | yes |
+| TF-A v2.15.0 (`PLAT=rb3gen2`, same SoC memory map, `SPD=opteed`) | upstream | yes |
 | U-Boot `qcm-uc` (`qcom_qcs6490_rubikpi3_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
 | fTPM TA (optee_ftpm 4.11.0 + ms-tpm-20-ref), early TA in OP-TEE | upstream | yes |
 | optee-client (`tee-supplicant`, libckteec), rsa-key-manager | upstream / optee-uc-fde | yes |
 | `libqtisec.a` (TF-A links this Qualcomm secure library) | coreboot/qc_blobs, pinned + sha256 | pulled |
-| xbl, xbl_config, aop, hyp, devcfg, shrm, cpucp, imagefv, uefisecapp, dsp, programmer, ... | Qualcomm flash bundle | pulled |
+| xbl, xbl_config, aop, hyp, devcfg, shrm, cpucp, imagefv, uefisecapp, programmer, ... | [rubikpi-ai/boot-assets](https://github.com/rubikpi-ai/boot-assets) (QLI 2.1.1), pinned commit | pulled |
+| Rubik Pi 3 board data: `cdt.bin`, `rubikpi_config.img`, `rubikpi_dtso.img`, `devcfg_full.img` | same | pulled |
 
 Boot state is stored with snapd's `ubootpart` bootloader in the
 `ubuntu-boot-state` partition (`role: system-boot-state`), as a redundant
@@ -52,9 +55,9 @@ Services: `tee-supplicant`, `p11-kit-server-0`..`-2` (one p11-kit server per
 OP-TEE pkcs11 slot, socket activated), `generate-hw-id-key` (same behaviour and interface wiring
 as `imx-gadget`).
 
-### Adding another QCS6490 board (e.g. Rubik Pi 3)
+### Adding another QCS6490 board
 
-Branch and change only:
+Branch (this branch is the Rubik Pi 3 one) and change only:
 
 1. `board/board.conf` - `TFA_PLAT`, memory regions, OP-TEE flavor, U-Boot defconfig and extra kernel command line options (`UBOOT_EXTRA_BOOTARGS`), firmware names and source.
 2. `board/u-boot.config` - Ubuntu Core's U-Boot policy and the board's U-Boot settings;
@@ -69,20 +72,20 @@ OP-TEE / p11-kit pieces are all derived from these.
 ## Building
 
 Needs `snapcraft`. The signed Qualcomm firmware (xbl, aop, hyp, devcfg, shrm,
-cpucp, imagefv, programmer and the partition tables of the firmware LUNs) is
-downloaded from the Linaro/Qualcomm NHLOS binaries release configured in
-`board/board.conf` (`BOOT_ASSETS_URL`, checked against `BOOT_ASSETS_SHA256`):
-<https://artifacts.codelinaro.org/ui/native/qli-ci/flashable-binaries/ubuntu-fw/QCM6490/>
-A board can instead set `BOOT_ASSETS_GIT` and `BOOT_ASSETS_COMMIT` for a git
-repository, Git LFS objects included. The bundle's `SHA256SUMS` is checked if it
-has one.
+cpucp, imagefv, programmer) and the Rubik Pi 3 board images are fetched from
+<https://github.com/rubikpi-ai/boot-assets> (`BOOT_ASSETS_GIT`, pinned to
+`BOOT_ASSETS_COMMIT` in `board/board.conf`). `devcfg_full.img` is a Git LFS
+object, so `git-lfs` is a build package. A board can instead set
+`BOOT_ASSETS_URL` and `BOOT_ASSETS_SHA256` for an archive. The bundle's
+`SHA256SUMS` is checked if it has one. The firmware is under the Qualcomm
+license in that repository's `LICENSE.txt`, which allows redistribution of the
+binaries only for platforms with Qualcomm chipsets.
 
 ```
 snapcraft pack        # or lxd_snapcraft --verbose
 ```
 
-To use other firmware, extract it (same layout: images in the root, rawprogram/
-patch/gpt files in `partition_ufs/`) and either set
+To use other firmware, put the same files in a directory (or archive) and either set
 `QCS6490_GADGET_SNAP_BOOT_ASSETS` to the directory/archive/URL, or, for
 `lxd_snapcraft` which does not pass the environment into the container, put it
 in a git ignored `boot-assets/` directory in the project.
@@ -94,9 +97,9 @@ per LUN, back to back from sector 6, 4 KiB sectors, offsets are checked).
 At build time:
 
 1. `tools/gen-partition-xml.py` writes `partition.xml` from `gadget.yaml`. The
-   Qualcomm only flags (`readonly`, `bootable`, `dontautomount`) come from the
-   bundle's own `partition_ufs_headless.xml`, matched by name, a partition that
-   is not in it is writable on LUN 0 and readonly elsewhere. It also checks
+   Qualcomm only flags (`readonly`, `bootable`, `dontautomount`) come from a
+   `partition_ufs*.xml` if the bundle has one, matched by name. Without one, as
+   here, the firmware LUNs are readonly, which is what the stock tables have. It also checks
    that every `content: image:` exists.
 2. [`qcom-ptool`](https://github.com/qualcomm-linux/qcom-ptool) (`ptool`, pinned commit) turns it into `gpt_*.bin`, `rawprogram<N>.xml` and `patch<N>.xml` for
    all LUNs.
@@ -111,14 +114,14 @@ files are not used.
 
 | `QCS6490_GADGET_SNAP_SIGN` | behaviour |
 |---|---|
-| `qtestsign` (default) | open source [qtestsign](https://github.com/msm8916-mainline/qtestsign) (`-v6`) test signature. Works only on devices with firmware secure boot **not** fused (RB3 Gen 2 default). U-Boot does not ask TrustZone for the secure boot state. Version `26-1-test`. |
+| `qtestsign` (default) | open source [qtestsign](https://github.com/msm8916-mainline/qtestsign) (`-v6`) test signature. Works only on devices with firmware secure boot **not** fused (not verified for the Rubik Pi 3). U-Boot does not ask TrustZone for the secure boot state. Version `26-1-test`. |
 | `custom` | runs `$QCS6490_GADGET_SNAP_SIGNER <tz\|aboot> <unsigned in> <signed out>`, for production keys (e.g. Qualcomm sectools v2, which is not open source and is not included). Version `26-1-secure`. |
 | `none` | no signing; the snap version gets `-unsigned` and ships `*.nonsecure` copies. |
 
 An unsigned snap can be signed later, a signed one is refused:
 
 ```
-./sign-boot-assets sign-repack --gadget-snap rb3-gen2_*.snap \
+./sign-boot-assets sign-repack --gadget-snap rubik-pi3_*.snap \
     [--backend custom --signer <exe>] [--qtestsign <qtestsign.py>]
 ```
 
@@ -167,3 +170,12 @@ Before it works:
 
 * OP-TEE `qcom` runs `CFG_INSECURE=y` by default (the hardware unique key is not
   backed by fuses), so `generate-hw-id-key` keys are not hardware bound yet.
+* LUN 1-5 keep the RB3 Gen 2 layout, not the stock Rubik one: `usb_fw` and
+  `mdtp*` are extra, so LUN 3 needs 1 MiB and LUN 4 needs 72 MiB more than stock,
+  and the `_b` firmware slots are not flashed. The provisioned LUN sizes of the
+  board are not known here. If a LUN turns out too small, these partitions are
+  the ones to drop.
+* LUN 6 (`rubikpi_con`, `devcfg_full`, `dtb_con`) is flashed as on the stock
+  board, but its reader is the stock UEFI, which U-Boot replaces. qcom-ptool's
+  Rubik layout says the platform does not come up without it. Nothing here reads
+  it, so any setup UEFI does from these partitions is missing.
