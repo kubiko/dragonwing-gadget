@@ -559,6 +559,11 @@ parts:
       install -m 644 partition.xml "${CRAFT_PART_INSTALL}/blobs/partition.xml"
       install -m 755 "${CRAFT_PROJECT_DIR}/tools/flashall" "${CRAFT_PART_INSTALL}/blobs/flashall"
 
+  # ---------------------------------------------------------------- glue
+  glue:
+    plugin: dump
+    source: glue
+
 build-packages:
   - bison
   - build-essential
