@@ -1,4 +1,67 @@
 device-tree-origin: kernel
+# Single source of truth for the partitioning of the UFS device. One volume per
+# UFS LUN (ufs-lun<N>). At build time tools/gen-partition-xml.py generates
+# partition.xml from this file, ptool then creates gpt_*.bin, patch<N>.xml and
+# rawprogram<N>.xml from it, so changes here are all that is needed.
+#
+# - sector size is 4096, partitions start at sector 6 (24KiB) as on the stock
+#   layout; offsets are verified against the generated table at build time
+# - `content: image:` is flashed by qdl, the file name is taken from the path,
+#   images come from blobs/ (Qualcomm firmware bundle, TF-A build). Partitions
+#   of LUN 0 take the images uc-image builds, see tools/gen-partition-xml.py
+# - Qualcomm only flags (readonly, bootable, dontautomount) are taken from the
+#   stock partition xml by partition name, if the boot assets have one. Without
+#   it the firmware LUNs are readonly (the qcom-ptool default)
+# - partitions without content are created empty (A/B "_b" slot, runtime data)
+# - the last partition of the firmware LUNs ("last_parti", size 0 and grown to
+#   fill the LUN) is added by the generator, ubuntu-data grows on LUN 0
+volumes:
+  # LUN 0 (HLOS LUN) holds the Ubuntu Core partitions. The U-Boot env
+  # (board/u-boot.env) boots from them by number, which the u-boot part fills in
+  # from here at build time.
+  ufs-lun0:
+    schema: gpt
+    bootloader: u-boot
+    structure:
+      - name: ubuntu-boot-state
+        offset: 24576 # sector 6 (0x6000), system-boot-state needs an explicit offset
+        role: system-boot-state
+        type: 3DE21764-95BD-54BD-A5C3-4ABE786F38A8
+        size: 1M
+      - name: partner
+        offset: 1073152 # 0x106000
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 10M
+      - name: secure-storage
+        offset: 11558912 # 0xb06000
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 50M
+      - name: ubuntu-seed
+        offset: 63987712 # 0x3d06000
+        role: system-seed
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 2300M
+      - name: ubuntu-boot
+        offset: 2475712512 # 0x93906000
+        role: system-boot
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 400M
+      - name: ubuntu-save
+        offset: 2895142912 # 0xac906000
+        role: system-save
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 16M
+      - name: ubuntu-data
+        offset: 2911920128 # 0xad906000
+        role: system-data
+        filesystem: ext4
+        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        size: 1000M
 
 defaults:
   # system retention settings
