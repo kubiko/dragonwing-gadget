@@ -675,6 +675,23 @@ package-repositories:
      key-id: F6ECB3762474EDA9D21B7022871920D1991BC93C
      url: http://ports.ubuntu.com/ubuntu-ports
 
+hooks:
+  install:
+    plugs:
+      - secure-storage
+
+plugs:
+  secure-storage:
+    interface: mount-control
+    mount:
+    - what: /dev/disk/by-partlabel/secure-storage
+      where: $SNAP_COMMON/secure-storage
+      persistent: true
+      type:
+        - ext4
+      options:
+        - rw
+
 slots:
   tee-plugins:
     interface: content

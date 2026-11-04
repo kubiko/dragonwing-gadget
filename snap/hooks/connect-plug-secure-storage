@@ -1,0 +1,24 @@
+#!/bin/sh
+
+# services must not start without the partition, secure storage would end up
+# on ubuntu-data
+set -e
+
+# setup mount
+snapctl mount \
+        --persistent \
+        -t ext4 \
+        -o rw \
+        "/dev/disk/by-partlabel/secure-storage" \
+        "${SNAP_COMMON}/secure-storage"
+
+mkdir -p "${SNAP_COMMON}/secure-storage/tee"
+
+# if tee is connected, enable services
+if snapctl is-connected tee; then
+  snapctl start --enable "${SNAP_INSTANCE_NAME}.tee-supplicant"
+  snapctl start --enable \
+          "${SNAP_INSTANCE_NAME}.p11-kit-server-0" \
+          "${SNAP_INSTANCE_NAME}.p11-kit-server-1" \
+          "${SNAP_INSTANCE_NAME}.p11-kit-server-2"
+fi
