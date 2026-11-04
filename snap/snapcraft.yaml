@@ -517,6 +517,19 @@ parts:
       # build time input of the flash-script part only
       - -partition-ref.xml
 
+  # ------------------------------------------------------- partitioning
+  qcom-ptool:
+    # Qualcomm's partition tool, creates gpt_*.bin, rawprogram<N>.xml and
+    # patch<N>.xml from partition.xml. Run from the source tree, not installed.
+    plugin: dump
+    source: https://github.com/qualcomm-linux/qcom-ptool.git
+    source-type: git
+    source-commit: 5c88b992acab58e97e64a1c7c9c0667836607580
+    organize:
+      '*': qcom-ptool/
+    prime:
+      - -*
+
 build-packages:
   - bison
   - build-essential
