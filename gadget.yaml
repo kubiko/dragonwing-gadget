@@ -400,6 +400,29 @@ volumes:
         type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
         size: 30M
 
+  # LUN 6: Rubik Pi 3 LUN (board configuration, devcfg, device tree overlays)
+  ufs-lun6:
+    schema: gpt
+    structure:
+      - name: rubikpi_con
+        offset: 24576
+        type: BC5955E1-B79F-426A-B20F-6F735CF43411
+        size: 8M
+        content:
+          - image: blobs/rubikpi_config.img
+      - name: devcfg_full
+        offset: 8413184
+        type: 29EF4121-8B11-4B2C-ABE5-0557F11B9D57
+        size: 200M
+        content:
+          - image: blobs/devcfg_full.img
+      - name: dtb_con
+        offset: 218128384
+        type: 2E59C2B6-288C-4C4C-9491-9265FD929D94
+        size: 68M
+        content:
+          - image: blobs/rubikpi_dtso.img
+
 defaults:
   # system retention settings
   system:
