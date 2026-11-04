@@ -138,6 +138,241 @@ volumes:
         type: 325DEF02-1305-44A3-AA8D-AC82FEBE220E
         size: 1M
 
+  # LUN 4: Firmware LUN (aop, tz, uefi, hyp, ...)
+  ufs-lun4:
+    schema: gpt
+    structure:
+      - name: aop_a
+        offset: 24576
+        type: D69E90A5-4CAB-0071-F6DF-AB977F141A7F
+        size: 524288
+        content:
+          - image: blobs/aop.mbn
+      - name: dtb_a
+        offset: 548864
+        type: 2A1A52FC-AA0B-401C-A808-5EA0F91068F8
+        size: 64M
+      - name: apdp_a
+        offset: 67657728
+        type: E6E98DA2-E22A-4D12-AB33-169E7DEAA507
+        size: 262144
+      - name: xbl_ramdump_a
+        offset: 67919872
+        type: 0382F197-E41F-4E84-B18B-0B564AEAD875
+        size: 2M
+        content:
+          - image: blobs/XblRamdump.elf
+      - name: uefi_a
+        offset: 70017024
+        type: 400FFDCD-22E0-47E7-9A23-F16ED9382388
+        size: 5M
+        content:
+          - image: blobs/uefi.elf
+      - name: tz_a
+        offset: 75259904
+        type: A053AA7F-40B8-4B1C-BA08-2F68AC71A4F4
+        size: 4M
+        content:
+          - image: blobs/tz.mbn
+      - name: hyp_a
+        offset: 79454208
+        type: E1A6A689-0C8D-4CC6-B4E8-55A4320FBD8A
+        size: 8M
+        content:
+          - image: blobs/hypvm.mbn
+      - name: mdtpsecapp_a
+        offset: 87842816
+        type: EA02D680-8712-4552-A3BE-E6087829C1E6
+        size: 4M
+      - name: mdtp_a
+        offset: 92037120
+        type: 3878408A-E263-4B67-B878-6340B35B11E3
+        size: 32M
+      - name: devcfg_a
+        offset: 125591552
+        type: F65D4B16-343D-4E25-AAFC-BE99B6556A6D
+        size: 131072
+        content:
+          - image: blobs/devcfg.mbn
+      - name: qupfw_a
+        offset: 125722624
+        type: 21D1219F-2ED1-4AB4-930A-41A16AE75F7F
+        size: 81920
+        content:
+          - image: blobs/qupv3fw.elf
+      - name: uefisecapp_a
+        offset: 125804544
+        type: BE8A7E08-1B7A-4CAE-993A-D5B7FB55B3C2
+        size: 2M
+        content:
+          - image: blobs/uefi_sec.mbn
+      - name: imagefv_a
+        offset: 127901696
+        type: 17911177-C9E6-4372-933C-804B678E666F
+        size: 2M
+        content:
+          - image: blobs/imagefv.elf
+      - name: shrm_a
+        offset: 129998848
+        type: CB74CA22-2F0D-4B82-A1D6-C4213F348D73
+        size: 131072
+        content:
+          - image: blobs/shrm.elf
+      - name: multiimgoem_a
+        offset: 130129920
+        type: E126A436-757E-42D0-8D19-0F362F7A62B8
+        size: 32768
+        content:
+          - image: blobs/multi_image.mbn
+      - name: cpucp_a
+        offset: 130162688
+        type: 1E8615BD-6D8C-41AD-B3EA-50E8BF40E43F
+        size: 1M
+        content:
+          - image: blobs/cpucp.elf
+      - name: qweslicstore_a
+        offset: 131211264
+        type: 7BAB3C93-5F73-4D02-B8CB-5B9F899D29A8
+        size: 262144
+      - name: aop_b
+        offset: 131473408
+        type: B8B27C4C-4B5B-8AB2-502F-A792B590A896
+        size: 524288
+      - name: apdp_b
+        offset: 131997696
+        type: 110F198D-8174-4193-9AF1-5DA94CDC59C9
+        size: 262144
+      - name: dtb_b
+        offset: 132259840
+        type: A166F11A-2B39-4FAA-B7E7-F8AA080D0587
+        size: 64M
+      - name: xbl_ramdump_b
+        offset: 199368704
+        type: FF608BF6-AEDF-4084-BEC5-C92AB4E4534D
+        size: 2M
+      - name: uefi_b
+        offset: 201465856
+        type: 9F234B5B-0EFB-4313-8E4C-0AF1F605536B
+        size: 5M
+      - name: tz_b
+        offset: 206708736
+        type: C832EA16-8B0D-4398-A67B-EBB30EF98E7E
+        size: 4M
+      - name: hyp_b
+        offset: 210903040
+        type: CB45ECA0-504E-42BB-91BA-C9B3236F6A6E
+        size: 8M
+      - name: mdtpsecapp_b
+        offset: 219291648
+        type: 77036CD4-03D5-42BB-8ED1-37E5A88BAA34
+        size: 4M
+      - name: mdtp_b
+        offset: 223485952
+        type: 77036CD4-03D5-42BB-8ED1-37E5A88BAA34
+        size: 32M
+      - name: devcfg_b
+        offset: 257040384
+        type: 169534E7-7809-4240-9763-0BA5DC37B5FF
+        size: 131072
+      - name: qupfw_b
+        offset: 257171456
+        type: F0BDD669-EE04-4F41-84BD-8F3B7B799B6C
+        size: 81920
+      - name: uefisecapp_b
+        offset: 257253376
+        type: 538CBDBA-D4A4-4438-A466-D7B356FAC165
+        size: 2M
+      - name: imagefv_b
+        offset: 259350528
+        type: 920CFC3D-7285-4A47-9C1C-4A87590E0687
+        size: 2M
+      - name: shrm_b
+        offset: 261447680
+        type: 39FD6C00-49EB-6BD1-6899-2FB849DD4F75
+        size: 131072
+      - name: multiimgoem_b
+        offset: 261578752
+        type: 3E3E3ECD-C512-4F95-9144-6063826A8970
+        size: 32768
+      - name: cpucp_b
+        offset: 261611520
+        type: 6C1111FB-5354-41DE-AC17-5B6E542BE836
+        size: 1M
+      - name: qweslicstore_b
+        offset: 262660096
+        type: 225AF6E5-C009-4B6F-A240-625D1510D1FF
+        size: 262144
+      - name: SYSFW_VERSION
+        offset: 262922240
+        type: 3C44F88B-1878-4C29-B122-EE78766442A7
+        size: 4096
+      - name: recoveryinfo
+        offset: 262926336
+        type: 7374B391-291C-49FA-ABC2-0463AB5F713F
+        size: 4096
+      - name: devinfo
+        offset: 262930432
+        type: 65ADDCF4-0C5C-4D9A-AC2D-D90B5CBFCD03
+        size: 4096
+      - name: questdatafv
+        offset: 262934528
+        type: 7F86D79A-7C83-4FC8-BEF2-7D0A7A97AF23
+        size: 16M
+      - name: qmcs
+        offset: 279711744
+        type: 358740B1-34BD-4E4C-9656-3454F0A8FDD9
+        size: 30M
+      - name: dip
+        offset: 311169024
+        type: 4114B077-005D-4E12-AC8C-B493BDA684FB
+        size: 1M
+      - name: splash
+        offset: 312217600
+        type: AD99F201-DC71-4E30-9630-E19EEF553D1B
+        size: 34226176
+      - name: limits
+        offset: 346443776
+        type: 10A0C19C-516A-5444-5CE3-664C3226A794
+        size: 4096
+      - name: limits-cdsp
+        offset: 346447872
+        type: 545D3707-8329-40E8-8B5E-3E554CBDC786
+        size: 4096
+      - name: toolsfv
+        offset: 346451968
+        type: 97745ABA-135A-44C3-9ADC-05616173C24C
+        size: 1M
+        content:
+          - image: blobs/tools.fv
+      - name: logfs
+        offset: 347500544
+        type: BC0330EB-3410-4951-A617-03898DBE3372
+        size: 8M
+      - name: quantumsdk
+        offset: 355889152
+        type: AA9A5C4C-4F1F-7D3A-014A-22BD33BF7191
+        size: 40M
+      - name: logdump
+        offset: 397832192
+        type: 5AF80809-AABB-4943-9168-CDFC38742598
+        size: 512M
+      - name: secdata
+        offset: 934703104
+        type: 76CFC7EF-039D-4E2C-B81E-4DD8C2CB2A93
+        size: 24576
+      - name: quantumfv
+        offset: 934727680
+        type: 80C23C26-C3F9-4A19-BB38-1E457DACEB09
+        size: 524288
+      - name: catecontentfv
+        offset: 935251968
+        type: E12D830B-7F62-4F0B-B48A-8178C5BF3AC1
+        size: 1M
+      - name: vm-data
+        offset: 936300544
+        type: 21ADB864-C9E7-4C76-BE68-568E20C58439
+        size: 34226176
+
 defaults:
   # system retention settings
   system:
