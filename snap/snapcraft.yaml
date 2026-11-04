@@ -139,8 +139,23 @@ parts:
       - usr/sbin
       - usr/lib/*/lib*so*
 
+  optee-rsa-client:
+    after:
+      - optee-client
+      - optee-uc-fde
+    plugin: nil
+    build-environment:
+      - ARCH: "${CRAFT_ARCH_BUILD_FOR}"
+      - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
+      - OPTEE_CLIENT_EXPORT: "${CRAFT_STAGE}/usr"
+      - DESTDIR: "${CRAFT_PART_INSTALL}"
+    override-build: |
+      make -C ${CRAFT_STAGE}/optee-uc-fde O=${CRAFT_PART_BUILD}/out rsa-key-manager
+      make -C ${CRAFT_STAGE}/optee-uc-fde O=${CRAFT_PART_BUILD}/out rsa-key-manager install
+
 build-packages:
   - build-essential
+  - libjson-c-dev:${CRAFT_ARCH_BUILD_FOR}
   - pkgconf
   - python3
   - python3-cryptography
