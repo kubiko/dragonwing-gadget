@@ -63,6 +63,56 @@ volumes:
         type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
         size: 1000M
 
+  # LUN 1: Boot LUN A (xbl)
+  ufs-lun1:
+    schema: gpt
+    structure:
+      - name: xbl_a
+        offset: 24576
+        type: DEA0BA2C-CBDD-4805-B4F9-F428251C3E98
+        size: 3690496
+        content:
+          - image: blobs/xbl.elf
+      - name: xbl_config_a
+        offset: 3715072
+        type: 5A325AE4-4276-B66D-0ADD-3494DF27706A
+        size: 524288
+        content:
+          - image: blobs/xbl_config.elf
+      - name: xbl_b
+        offset: 4239360
+        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
+        size: 3690496
+      - name: xbl_config_b
+        offset: 7929856
+        type: F462E0EA-A20E-4B10-867A-2D4455366548
+        size: 524288
+
+  # LUN 2: Boot LUN B (xbl)
+  ufs-lun2:
+    schema: gpt
+    structure:
+      - name: xbl_a
+        offset: 24576
+        type: DEA0BA2C-CBDD-4805-B4F9-F428251C3E98
+        size: 3690496
+        content:
+          - image: blobs/xbl.elf
+      - name: xbl_config_a
+        offset: 3715072
+        type: 5A325AE4-4276-B66D-0ADD-3494DF27706A
+        size: 524288
+        content:
+          - image: blobs/xbl_config.elf
+      - name: xbl_b
+        offset: 4239360
+        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
+        size: 3690496
+      - name: xbl_config_b
+        offset: 7929856
+        type: F462E0EA-A20E-4B10-867A-2D4455366548
+        size: 524288
+
 defaults:
   # system retention settings
   system:
