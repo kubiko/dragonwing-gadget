@@ -40,6 +40,8 @@ apps:
 # touches those files and the name.
 #
 # Build time environment variables (absolute paths or URLs):
+#   QCS6490_GADGET_SNAP_BOOT_ASSETS  Qualcomm flash bundle, instead of the one
+#                                    set in board/board.conf, see README
 #   QCS6490_GADGET_SNAP_SIGN         qtestsign (default) | custom | none
 #   QCS6490_GADGET_SNAP_SIGNER       signer executable for `custom`
 parts:
@@ -432,6 +434,89 @@ parts:
     stage:
       - blobs/
 
+  # ---------------------------------------------------- Qualcomm firmware
+  boot-assets:
+    # Prebuilt, signed Qualcomm firmware (xbl, aop, hyp, devcfg, ...) and the
+    # board images, from the source set in board/board.conf (BOOT_ASSETS_*). tz
+    # and uefi are replaced by the TF-A built above. Only the images gadget.yaml
+    # refers to and the programmer are used, partition tables are generated.
+    plugin: nil
+    override-pull: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      src="${QCS6490_GADGET_SNAP_BOOT_ASSETS:-}"
+      [ -z "${src}" ] && [ -e "${CRAFT_PROJECT_DIR}/boot-assets" ] && src="${CRAFT_PROJECT_DIR}/boot-assets"
+      sha256=""
+      rm -rf bundle; mkdir bundle
+      if [ -z "${src}" ] && [ -n "${BOOT_ASSETS_GIT:-}" ]; then
+        git init -q bundle
+        git -C bundle remote add origin "${BOOT_ASSETS_GIT}"
+        git -C bundle fetch -q --depth 1 origin "${BOOT_ASSETS_COMMIT}"
+        git -C bundle checkout -q FETCH_HEAD
+        git -C bundle lfs pull
+        rm -rf bundle/.git
+      else
+        if [ -z "${src}" ]; then
+          src="${BOOT_ASSETS_URL}"
+          sha256="${BOOT_ASSETS_SHA256}"
+        fi
+        if [ -d "${src}" ]; then
+          cp -a "${src}/." bundle/
+        else
+          case "${src}" in
+            http://*|https://*) wget -O bundle.archive "${src}"; archive=bundle.archive ;;
+            *)                  archive="${src}" ;;
+          esac
+          if [ -n "${sha256}" ]; then
+            echo "${sha256}  ${archive}" | sha256sum -c -
+          fi
+          case "${src}" in
+            *.zip) unzip -q "${archive}" -d bundle ;;
+            *)     tar -xf "${archive}" -C bundle ;;
+          esac
+        fi
+      fi
+      # catches truncated bundles and LFS pointers left by a checkout without
+      # git-lfs, the check of the pointers is for bundles without checksums
+      if [ -e bundle/SHA256SUMS ]; then
+        (cd bundle && sha256sum --quiet -c SHA256SUMS)
+      fi
+      if grep -rlI '^version https://git-lfs.github.com/spec' bundle; then
+        echo "boot assets contain Git LFS pointers instead of the files"; exit 1
+      fi
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      bundle="${CRAFT_PART_SRC}/bundle"
+      # the bundle may be wrapped in a single directory
+      [ -e "${bundle}/prog_firehose_ddr.elf" ] || bundle="$(dirname "$(find "${bundle}" -name prog_firehose_ddr.elf | head -1)")"
+      [ -e "${bundle}/prog_firehose_ddr.elf" ] || { echo "no prog_firehose_ddr.elf in the boot assets"; exit 1; }
+
+      # Reference for the Qualcomm only partition flags, if the bundle has one
+      ref=$(find "${bundle}" -name 'partition_ufs*.xml' | sort | head -1)
+      if [ -n "${ref}" ]; then
+        install -m 644 "${ref}" "${CRAFT_PART_INSTALL}/partition-ref.xml"
+      fi
+
+      # Only what is flashed. Partition tables (gpt_*), rawprogram/patch files and
+      # the zero fillers are generated from gadget.yaml by the flash-script part.
+      out="${CRAFT_PART_INSTALL}/blobs"
+      mkdir -p "${out}"
+      images=$("${CRAFT_PROJECT_DIR}/tools/gen-partition-xml.py" \
+          --gadget "${CRAFT_PROJECT_DIR}/gadget.yaml" --list-images)
+      for n in ${images} prog_firehose_ddr.elf; do
+        case "${n}" in
+          # replaced by the TF-A build
+          "${FLASH_NAME_TZ}"|"${FLASH_NAME_UEFI}") continue ;;
+        esac
+        [ -f "${bundle}/${n}" ] || { echo "no ${n} in the boot assets"; exit 1; }
+        cp -a "${bundle}/${n}" "${out}/"
+      done
+      if [ -e "${bundle}/LICENSE.txt" ]; then
+        cp -a "${bundle}/LICENSE.txt" "${out}/"
+      fi
+    prime:
+      # build time input of the flash-script part only
+      - -partition-ref.xml
+
 build-packages:
   - bison
   - build-essential
@@ -439,6 +524,7 @@ build-packages:
   - flex
   - libgnutls28-dev
   - libjson-c-dev:${CRAFT_ARCH_BUILD_FOR}
+  - git-lfs
   - libssl-dev
   - libxml2-dev
   - pkgconf
@@ -451,6 +537,7 @@ build-packages:
   - python3-yaml
   - python3-setuptools
   - swig
+  - unzip
   - uuid-dev:${CRAFT_ARCH_BUILD_FOR}
   - wget
   - zlib1g-dev

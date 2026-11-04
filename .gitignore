@@ -5,3 +5,4 @@ stage/
 snap/plugins/__pycache__
 snap/.snapcraft/
 .craft/
+boot-assets
