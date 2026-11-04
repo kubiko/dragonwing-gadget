@@ -679,6 +679,9 @@ hooks:
   install:
     plugs:
       - secure-storage
+  prepare-device:
+    plugs:
+      - hardware-observe
 
 plugs:
   secure-storage:
