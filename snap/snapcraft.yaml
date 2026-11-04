@@ -530,6 +530,35 @@ parts:
     prime:
       - -*
 
+  flash-script:
+    # Partition table, rawprogram<N>.xml and patch<N>.xml for every UFS LUN,
+    # generated from gadget.yaml (via partition.xml and qcom-ptool), plus the flash
+    # helper.
+    after:
+      - qcom-ptool
+      - boot-assets
+      - sign-assets
+    plugin: nil
+    override-build: |
+      . "${CRAFT_PROJECT_DIR}/board/board.conf"
+      # partition.xml from gadget.yaml, partition flags from the bundle's xml if any,
+      # also checks that every image gadget.yaml refers to exists
+      ref=()
+      [ ! -e "${CRAFT_STAGE}/partition-ref.xml" ] || ref=(--ref "${CRAFT_STAGE}/partition-ref.xml")
+      "${CRAFT_PROJECT_DIR}/tools/gen-partition-xml.py" \
+          --gadget "${CRAFT_PROJECT_DIR}/gadget.yaml" \
+          "${ref[@]}" \
+          --images "${CRAFT_STAGE}/blobs" \
+          --out partition.xml
+      PYTHONPATH="${CRAFT_STAGE}/qcom-ptool" python3 -m qcom_ptool.cli ptool -x partition.xml -t .
+      mkdir -p "${CRAFT_PART_INSTALL}/blobs"
+      ls rawprogram[0-9]*.xml patch[0-9]*.xml gpt_*.bin zeros_*.bin > /dev/null
+      # wipe variants are not used
+      rm -f rawprogram*_BLANK_GPT.xml rawprogram*_WIPE_PARTITIONS.xml
+      install -m 644 rawprogram[0-9]*.xml patch[0-9]*.xml gpt_*.bin zeros_*.bin "${CRAFT_PART_INSTALL}/blobs/"
+      install -m 644 partition.xml "${CRAFT_PART_INSTALL}/blobs/partition.xml"
+      install -m 755 "${CRAFT_PROJECT_DIR}/tools/flashall" "${CRAFT_PART_INSTALL}/blobs/flashall"
+
 build-packages:
   - bison
   - build-essential
