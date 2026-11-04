@@ -16,7 +16,7 @@ PBL -> XBL (Qualcomm, prebuilt) -> TF-A BL2   [tz partition]      replaces Qualc
 |---|---|---|
 | OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `kodiak`) | upstream | yes |
 | TF-A v2.15.0 (`PLAT=rb3gen2`, `SPD=opteed`) | upstream | yes |
-| U-Boot `qcm-uc` (`qcm6490_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
+| U-Boot `qcm-uc` (`qcom_qcs6490_rubikpi3_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
 | fTPM TA (optee_ftpm 4.11.0 + ms-tpm-20-ref), early TA in OP-TEE | upstream | yes |
 | optee-client (`tee-supplicant`, libckteec), rsa-key-manager | upstream / optee-uc-fde | yes |
 | `libqtisec.a` (TF-A links this Qualcomm secure library) | coreboot/qc_blobs, pinned + sha256 | pulled |
