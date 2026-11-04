@@ -33,6 +33,13 @@ environment:
   PATH: ${SNAP}/bin:${PATH}
 
 apps:
+  tee-supplicant:
+    command: usr/sbin/tee-supplicant --fs-parent-path $SNAP_COMMON/secure-storage/tee --ta-path $SNAP_COMMON/lib/optee_armtz --plugin-path $SNAP_COMMON/usr/lib/tee-supplicant/plugins
+    daemon: simple
+    install-mode: disable
+    plugs:
+      - network-bind
+      - tee
 
 # Board specifics (TF-A platform, OP-TEE flavor, U-Boot defconfig, firmware
 # names, ...) live in board/board.conf, gadget.yaml and board/u-boot.config.
@@ -620,3 +627,13 @@ package-repositories:
      suites: [resolute, resolute-updates, resolute-backports]
      key-id: F6ECB3762474EDA9D21B7022871920D1991BC93C
      url: http://ports.ubuntu.com/ubuntu-ports
+
+slots:
+  tee-plugins:
+    interface: content
+    write:
+      - $SNAP_COMMON/usr/lib/tee-supplicant/plugins
+  tee-tas:
+    interface: content
+    write:
+      - $SNAP_COMMON/lib/optee_armtz
