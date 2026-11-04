@@ -49,3 +49,13 @@ parts:
       '*': keys/
     prime:
       - -*
+
+  optee-uc-fde:
+    plugin: dump
+    source: https://github.com/kubiko/optee-uc-fde.git
+    source-type: git
+    source-branch: add-rsa
+    organize:
+      '*': optee-uc-fde/
+    prime:
+      - -*
