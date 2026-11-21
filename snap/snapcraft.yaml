@@ -1,7 +1,7 @@
-name: rb3-gen2
-summary: Qualcomm RB3 gen 2 Development Kit
+name: iq-9075-evk
+summary: Qualcomm IQ-9075 Evaluation Kit
 description: |
- Support files for booting Qualcomm RB3 Gen 2 Development Kit.
+ Support files for booting the Qualcomm IQ-9075 Evaluation Kit (QCS9075).
  Boot chain: XBL -> TF-A BL2 (replaces Qualcomm TZ) -> TF-A BL31 + OP-TEE OS
  + U-Boot -> kernel.
 
@@ -18,7 +18,7 @@ platforms:
 contact: https://github.com/kubiko/qcs6490-gadget
 issues: https://github.com/kubiko/qcs6490-gadget/issues
 source-code: https://github.com/kubiko/qcs6490-gadget
-title: Qualcomm RB3 Gen 2 Dev kit gadget snap
+title: Qualcomm IQ-9075 EVK gadget snap
 website: https://github.com/kubiko/qcs6490-gadget
 
 confinement: strict
