@@ -17,6 +17,7 @@ PBL -> XBL (Qualcomm, prebuilt) -> TF-A BL2   [tz partition]      replaces Qualc
 | OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `kodiak`) | upstream | yes |
 | TF-A v2.15.0 (`PLAT=rb3gen2`, `SPD=opteed`) | upstream | yes |
 | U-Boot `qcm-uc` (`qcm6490_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
+| fTPM TA (optee_ftpm 4.11.0 + ms-tpm-20-ref), early TA in OP-TEE | upstream | yes |
 | optee-client (`tee-supplicant`, libckteec), rsa-key-manager | upstream / optee-uc-fde | yes |
 | `libqtisec.a` (TF-A links this Qualcomm secure library) | coreboot/qc_blobs, pinned + sha256 | pulled |
 | xbl, xbl_config, aop, hyp, devcfg, shrm, cpucp, imagefv, uefisecapp, dsp, programmer, ... | Qualcomm flash bundle | pulled |
@@ -133,6 +134,34 @@ The filesystem images `uc-image` writes are sparse, and the generated
 `rawprogram0.xml` marks them `sparse="true"`, which `qdl` unpacks while it
 flashes. `flashall` sets the flag of every image from the file itself, so raw
 images flash as well.
+
+## Firmware TPM and measured boot
+
+OP-TEE carries the fTPM TA as an early TA, U-Boot cannot load TAs. Its state is
+on the UFS RPMB (`CFG_RPMB_FS=y`, storage `TEE_STORAGE_PRIVATE_RPMB`): U-Boot
+has no REE FS, the fork routes OP-TEE's RPMB requests to the UFS RPMB LUN
+(`CONFIG_SUPPORT_UFS_RPMB`). Everything else stays on the REE FS
+(`secure-storage`), without RPMB rollback protection
+(`CFG_REE_FS_INTEGRITY_RPMB=n`).
+
+U-Boot binds the fTPM through OP-TEE service discovery
+(`CONFIG_TPM2_FTPM_TEE`). bootm hands the EFI stub kernel of the FIT to the EFI
+loader, `CONFIG_EFI_TCG2_PROTOCOL` measures it (PCR 4) and the Secure Boot
+state (PCR 7) and passes the event log to Linux. The device tree is not
+measured, U-Boot fixes it up on every boot.
+
+Before it works:
+
+* The RPMB key has to be programmed, once per device; the TEE does not do it
+  (`CFG_RPMB_WRITE_KEY=n`). Without it the fTPM refuses sessions, U-Boot and
+  Linux find no TPM and boot without measurements. OP-TEE derives the key from
+  the hardware unique key, which is all zeros on `kodiak` (see below), so a key
+  programmed now is a known one.
+* In the EFI path the initrd, which bootm passes in the device tree, and the
+  kernel command line are not measured.
+* The kernel needs `CONFIG_TCG_FTPM_TEE` and the UFS RPMB driver of the RPMB
+  subsystem: tee-supplicant serves RPMB only on eMMC. `/dev/tpmrm0` shows up
+  once `tee-supplicant` runs.
 
 ## Known constrains
 
