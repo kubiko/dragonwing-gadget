@@ -1,7 +1,8 @@
-# Qualcomm QCS6490 gadget snap (RB3 Gen 2)
+# Qualcomm IQ-9075 EVK gadget snap
 
-Ubuntu Core gadget snap for the Qualcomm RB3 Gen 2 development kit (QCS6490 /
-QCM6490 / Kodiak / SC7280).
+Ubuntu Core gadget snap for the Qualcomm IQ-9075 Evaluation Kit (QCS9075 /
+QCS9100 family / lemans / SA8775P), snap name `iq-9075-evk`. It is the RB3 Gen 2
+gadget with the lemans boot chain, firmware and partition layout.
 
 ## Boot chain
 
@@ -14,12 +15,11 @@ PBL -> XBL (Qualcomm, prebuilt) -> TF-A BL2   [tz partition]      replaces Qualc
 
 | component | source | built here |
 |---|---|---|
-| OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `kodiak`) | upstream | yes |
-| TF-A v2.15.0 (`PLAT=rb3gen2`, `SPD=opteed`) | upstream | yes |
+| OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `lemans`) | upstream | yes |
+| TF-A `qcom-next-2.15-20261117` (`PLAT=lemans_evk`, `SPD=opteed`), BL2 with a SWIV segment ([swiv_build_utility](https://github.com/qualcomm-linux/boot-firmware-ci)) | [Qualcomm](https://github.com/qualcomm-linux/trusted-firmware-a) | yes |
 | U-Boot `qcm-uc` (`qcom_qcs9100_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
 | fTPM TA (optee_ftpm 4.11.0 + ms-tpm-20-ref), early TA in OP-TEE | upstream | yes |
 | optee-client (`tee-supplicant`, libckteec), rsa-key-manager | upstream / optee-uc-fde | yes |
-| `libqtisec.a` (TF-A links this Qualcomm secure library) | coreboot/qc_blobs, pinned + sha256 | pulled |
 | xbl, xbl_config, aop, hyp, devcfg, shrm, cpucp, imagefv, uefisecapp, dsp, programmer, ... | Qualcomm flash bundle | pulled |
 
 Boot state is stored with snapd's `ubootpart` bootloader in the
@@ -75,7 +75,7 @@ Needs `snapcraft`. The signed Qualcomm firmware (xbl, aop, hyp, devcfg, shrm,
 cpucp, imagefv, programmer and the partition tables of the firmware LUNs) is
 downloaded from the Linaro/Qualcomm NHLOS binaries release configured in
 `board/board.conf` (`BOOT_ASSETS_URL`, checked against `BOOT_ASSETS_SHA256`):
-<https://artifacts.codelinaro.org/ui/native/qli-ci/flashable-binaries/ubuntu-fw/QCM6490/>
+<https://artifacts.codelinaro.org/ui/native/qli-ci/flashable-binaries/ubuntu-fw/QCS9100/>
 A board can instead set `BOOT_ASSETS_GIT` and `BOOT_ASSETS_COMMIT` for a git
 repository, Git LFS objects included. The bundle's `SHA256SUMS` is checked if it
 has one.
@@ -114,14 +114,14 @@ files are not used.
 
 | `QCS6490_GADGET_SNAP_SIGN` | behaviour |
 |---|---|
-| `qtestsign` (default) | open source [qtestsign](https://github.com/msm8916-mainline/qtestsign) (`-v6`) test signature. Works only on devices with firmware secure boot **not** fused (RB3 Gen 2 default). U-Boot does not ask TrustZone for the secure boot state. Version `26-1-test`. |
+| `qtestsign` (default) | open source [qtestsign](https://github.com/msm8916-mainline/qtestsign) (`-v6`) test signature. Works only on devices with firmware secure boot **not** fused. U-Boot does not ask TrustZone for the secure boot state. Version `26-1-test`. |
 | `custom` | runs `$QCS6490_GADGET_SNAP_SIGNER <tz\|aboot> <unsigned in> <signed out>`, for production keys (e.g. Qualcomm sectools v2, which is not open source and is not included). Version `26-1-secure`. |
 | `none` | no signing; the snap version gets `-unsigned` and ships `*.nonsecure` copies. |
 
 An unsigned snap can be signed later, a signed one is refused:
 
 ```
-./sign-boot-assets sign-repack --gadget-snap rb3-gen2_*.snap \
+./sign-boot-assets sign-repack --gadget-snap iq-9075-evk_*.snap \
     [--backend custom --signer <exe>] [--qtestsign <qtestsign.py>]
 ```
 
@@ -158,8 +158,9 @@ Before it works:
 * The RPMB key has to be programmed, once per device; the TEE does not do it
   (`CFG_RPMB_WRITE_KEY=n`). Without it the fTPM refuses sessions, U-Boot and
   Linux find no TPM and boot without measurements. OP-TEE derives the key from
-  the hardware unique key, which is all zeros on `kodiak` (see below), so a key
-  programmed now is a known one.
+  the hardware unique key, on lemans from the hardware key manager
+  (`CFG_QCOM_HWKM`, unlike on kodiak, where it is all zeros); that it works
+  under this TF-A is not verified.
 * In the EFI path the initrd, which bootm passes in the device tree, and the
   kernel command line are not measured.
 * The kernel needs `CONFIG_TCG_FTPM_TEE` and the UFS RPMB driver of the RPMB
@@ -168,5 +169,15 @@ Before it works:
 
 ## Known constrains
 
-* OP-TEE `qcom` runs `CFG_INSECURE=y` by default (the hardware unique key is not
-  backed by fuses), so `generate-hw-id-key` keys are not hardware bound yet.
+* OP-TEE `qcom` runs `CFG_INSECURE=y` by default, fuse provisioning is off.
+* `tee-raw.bin` as the BL32 input, the 2 MiB BL32 region with the early TAs, and
+  U-Boot as raw BL33 at `0xaf400000` are untested on hardware.
+* IQ-9075 EVK specifics are untested: Qualcomm's TF-A without libqtisec, the
+  SWIV segment in BL2, U-Boot leaving Gunyah when started by TF-A, and the
+  kernel snap's FIT configuration name `lemans-evk-el2.dtb`.
+* LUN 1-5 are qcom-ptool's `iq-9075-evk` layout: the bundle's, less its
+  unpaired `mdtp_a`/`mdtpsecapp_a` (ptool refuses an `_a` without `_b`), with
+  ptool's `persist` type. Only the `_a` slots and none of `cdt`,
+  `ddr`, `dtb`, `persist` are flashed, so the factory CDT stays. The SAIL
+  (safety island) firmware on the SPI-NOR (`partition_spinor/`, `sailhyp.elf`,
+  `sailsw1.elf`) is not flashed by this gadget.
