@@ -120,6 +120,29 @@ parts:
     prime:
       - -*
 
+  # Firmware TPM: the OP-TEE integration and the TPM 2.0 reference code it is
+  # built from, at the commit optee_ftpm's README asks for
+  optee-ftpm:
+    plugin: dump
+    source: https://github.com/OP-TEE/optee_ftpm.git
+    source-type: git
+    source-tag: 4.11.0
+    source-depth: 1
+    organize:
+      '*': optee-ftpm/
+    prime:
+      - -*
+
+  ms-tpm-20-ref:
+    plugin: dump
+    source: https://github.com/microsoft/ms-tpm-20-ref.git
+    source-type: git
+    source-commit: 98b60a44aba79b15fcce1c0d1e46cf5918400f6a
+    organize:
+      '*': ms-tpm-20-ref/
+    prime:
+      - -*
+
   optee-os:
     after:
       - optee-uc-fde
