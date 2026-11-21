@@ -16,7 +16,7 @@ PBL -> XBL (Qualcomm, prebuilt) -> TF-A BL2   [tz partition]      replaces Qualc
 |---|---|---|
 | OP-TEE OS 4.11.0 (`PLATFORM=qcom`, flavor `kodiak`) | upstream | yes |
 | TF-A v2.15.0 (`PLAT=rb3gen2`, `SPD=opteed`) | upstream | yes |
-| U-Boot `qcm-uc` (`qcm6490_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
+| U-Boot `qcm-uc` (`qcom_qcs9100_defconfig` + `tfa-optee.config` + `board/u-boot.config`, the Ubuntu Core policy) with the boot env of the gadget, FIT signature check and redundant env on SCSI | [fork](https://git.launchpad.net/~ondrak/+git/u-boot) | yes |
 | fTPM TA (optee_ftpm 4.11.0 + ms-tpm-20-ref), early TA in OP-TEE | upstream | yes |
 | optee-client (`tee-supplicant`, libckteec), rsa-key-manager | upstream / optee-uc-fde | yes |
 | `libqtisec.a` (TF-A links this Qualcomm secure library) | coreboot/qc_blobs, pinned + sha256 | pulled |
@@ -29,9 +29,12 @@ environment.
 U-Boot boots from its built in environment, the gadget's `board/u-boot.env`,
 which the build puts in U-Boot's board directory; there is no `boot.scr`. It
 loads the kernel snap's UKI and the FIT with the device trees of the board's
-SoC, `dtbs/dtbs-qcs6490.img` (`UBOOT_FIT_IMAGE` in `board/board.conf`), from
-`ubuntu-seed` or `ubuntu-boot`. The env boots from partitions of LUN 0 by
-number, which the build fills in from `gadget.yaml`.
+SoC, `dtbs/dtbs-qcs9100.img` (`UBOOT_FIT_IMAGE` in `board/board.conf`), from
+`ubuntu-seed` or `ubuntu-boot`, and boots its configuration
+`lemans-evk-el2.dtb` (`UBOOT_FIT_CONFIG`): U-Boot leaves the Gunyah hypervisor
+(`exit-gunyah.config`, with the KVM `xbl_config`) and Linux runs in EL2, as in
+meta-qcom's `iq-9075-evk-open-fw` machine. The env boots from partitions of
+LUN 0 by number, which the build fills in from `gadget.yaml`.
 
 ## Repository layout
 
