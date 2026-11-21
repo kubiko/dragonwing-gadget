@@ -63,6 +63,14 @@ volumes:
         type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
         size: 1000M
 
+  # LUN 1-5: qcom-ptool's iq-9075-evk layout (platforms/boards/iq-9075-evk.yaml),
+  # which is the one of the firmware bundle without its unpaired mdtp_a and
+  # mdtpsecapp_a, and with the persist type of ptool. Images by partition as in
+  # the bundle (partition_ufs/partition_ufs_2_ext.xml). Only the
+  # "_a" slots are flashed, as on the RB3 Gen 2. xbl_config is the one of the
+  # KVM setup, U-Boot leaves Gunyah and Linux runs in EL2, as in meta-qcom's
+  # iq-9075-evk-open-fw machine.
+
   # LUN 1: Boot LUN A (xbl)
   ufs-lun1:
     schema: gpt
@@ -70,21 +78,21 @@ volumes:
       - name: xbl_a
         offset: 24576
         type: DEA0BA2C-CBDD-4805-B4F9-F428251C3E98
-        size: 3690496
+        size: 5M
         content:
           - image: blobs/xbl.elf
+      - name: xbl_b
+        offset: 5267456
+        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
+        size: 5M
       - name: xbl_config_a
-        offset: 3715072
+        offset: 10510336
         type: 5A325AE4-4276-B66D-0ADD-3494DF27706A
         size: 524288
         content:
-          - image: blobs/xbl_config.elf
-      - name: xbl_b
-        offset: 4239360
-        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
-        size: 3690496
+          - image: blobs/xbl_config_kvm.elf
       - name: xbl_config_b
-        offset: 7929856
+        offset: 11034624
         type: F462E0EA-A20E-4B10-867A-2D4455366548
         size: 524288
 
@@ -95,25 +103,25 @@ volumes:
       - name: xbl_a
         offset: 24576
         type: DEA0BA2C-CBDD-4805-B4F9-F428251C3E98
-        size: 3690496
+        size: 5M
         content:
           - image: blobs/xbl.elf
+      - name: xbl_b
+        offset: 5267456
+        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
+        size: 5M
       - name: xbl_config_a
-        offset: 3715072
+        offset: 10510336
         type: 5A325AE4-4276-B66D-0ADD-3494DF27706A
         size: 524288
         content:
-          - image: blobs/xbl_config.elf
-      - name: xbl_b
-        offset: 4239360
-        type: 7A3DF1A3-A31A-454D-BD78-DF259ED486BE
-        size: 3690496
+          - image: blobs/xbl_config_kvm.elf
       - name: xbl_config_b
-        offset: 7929856
+        offset: 11034624
         type: F462E0EA-A20E-4B10-867A-2D4455366548
         size: 524288
 
-  # LUN 3: OTP LUN (cdt, ddr, usb firmware)
+  # LUN 3: OTP LUN (cdt, ddr)
   ufs-lun3:
     schema: gpt
     structure:
@@ -124,17 +132,13 @@ volumes:
       - name: cdt
         offset: 131072
         type: A19F205F-CCD8-4B6D-8F1E-2D9BC24CFFB1
-        size: 131072
-      - name: usb_fw
-        offset: 262144
-        type: 3C3DDB5E-314A-44E7-93E3-62D519D7B4BB
-        size: 1M
+        size: 4096
       - name: ddr_a
-        offset: 1310720
+        offset: 135168
         type: 20A0C19C-286A-42FA-9CE7-F64C3226A794
         size: 1M
       - name: ddr_b
-        offset: 2359296
+        offset: 1183744
         type: 325DEF02-1305-44A3-AA8D-AC82FEBE220E
         size: 1M
 
@@ -145,257 +149,245 @@ volumes:
       - name: aop_a
         offset: 24576
         type: D69E90A5-4CAB-0071-F6DF-AB977F141A7F
-        size: 524288
+        size: 262144
         content:
           - image: blobs/aop.mbn
-      - name: dtb_a
-        offset: 548864
-        type: 2A1A52FC-AA0B-401C-A808-5EA0F91068F8
-        size: 64M
-      - name: apdp_a
-        offset: 67657728
-        type: E6E98DA2-E22A-4D12-AB33-169E7DEAA507
-        size: 262144
-      - name: xbl_ramdump_a
-        offset: 67919872
-        type: 0382F197-E41F-4E84-B18B-0B564AEAD875
-        size: 2M
+      - name: shrm_a
+        offset: 286720
+        type: CB74CA22-2F0D-4B82-A1D6-C4213F348D73
+        size: 81920
         content:
-          - image: blobs/XblRamdump.elf
+          - image: blobs/shrm.elf
       - name: uefi_a
-        offset: 70017024
+        offset: 368640
         type: 400FFDCD-22E0-47E7-9A23-F16ED9382388
         size: 5M
         content:
           - image: blobs/uefi.elf
-      - name: tz_a
-        offset: 75259904
-        type: A053AA7F-40B8-4B1C-BA08-2F68AC71A4F4
-        size: 4M
-        content:
-          - image: blobs/tz.mbn
-      - name: hyp_a
-        offset: 79454208
-        type: E1A6A689-0C8D-4CC6-B4E8-55A4320FBD8A
-        size: 8M
-        content:
-          - image: blobs/hypvm.mbn
-      - name: mdtpsecapp_a
-        offset: 87842816
-        type: EA02D680-8712-4552-A3BE-E6087829C1E6
-        size: 4M
-      - name: mdtp_a
-        offset: 92037120
-        type: 3878408A-E263-4B67-B878-6340B35B11E3
-        size: 32M
-      - name: devcfg_a
-        offset: 125591552
-        type: F65D4B16-343D-4E25-AAFC-BE99B6556A6D
-        size: 131072
-        content:
-          - image: blobs/devcfg.mbn
-      - name: qupfw_a
-        offset: 125722624
-        type: 21D1219F-2ED1-4AB4-930A-41A16AE75F7F
-        size: 81920
-        content:
-          - image: blobs/qupv3fw.elf
       - name: uefisecapp_a
-        offset: 125804544
+        offset: 5611520
         type: BE8A7E08-1B7A-4CAE-993A-D5B7FB55B3C2
         size: 2M
         content:
           - image: blobs/uefi_sec.mbn
-      - name: imagefv_a
-        offset: 127901696
-        type: 17911177-C9E6-4372-933C-804B678E666F
+      - name: xbl_ramdump_a
+        offset: 7708672
+        type: 0382F197-E41F-4E84-B18B-0B564AEAD875
         size: 2M
         content:
-          - image: blobs/imagefv.elf
-      - name: shrm_a
-        offset: 129998848
-        type: CB74CA22-2F0D-4B82-A1D6-C4213F348D73
+          - image: blobs/XblRamdump.elf
+      - name: dtb_a
+        offset: 9805824
+        type: 2A1A52FC-AA0B-401C-A808-5EA0F91068F8
+        size: 64M
+      - name: tz_a
+        offset: 76914688
+        type: A053AA7F-40B8-4B1C-BA08-2F68AC71A4F4
+        size: 4096000
+        content:
+          - image: blobs/tz.mbn
+      - name: hyp_a
+        offset: 81010688
+        type: E1A6A689-0C8D-4CC6-B4E8-55A4320FBD8A
+        size: 64M
+        content:
+          - image: blobs/hypvm.mbn
+      - name: keymaster_a
+        offset: 148119552
+        type: A11D2A7C-D82A-4C2F-8A01-1805240E6626
+        size: 524288
+      - name: devcfg_a
+        offset: 148643840
+        type: F65D4B16-343D-4E25-AAFC-BE99B6556A6D
         size: 131072
         content:
-          - image: blobs/shrm.elf
-      - name: multiimgoem_a
-        offset: 130129920
-        type: E126A436-757E-42D0-8D19-0F362F7A62B8
-        size: 32768
-        content:
-          - image: blobs/multi_image.mbn
+          - image: blobs/devcfg_iot.mbn
+      - name: qupfw_a
+        offset: 148774912
+        type: 21D1219F-2ED1-4AB4-930A-41A16AE75F7F
+        size: 131072
       - name: cpucp_a
-        offset: 130162688
+        offset: 148905984
         type: 1E8615BD-6D8C-41AD-B3EA-50E8BF40E43F
         size: 1M
         content:
           - image: blobs/cpucp.elf
-      - name: qweslicstore_a
-        offset: 131211264
-        type: 7BAB3C93-5F73-4D02-B8CB-5B9F899D29A8
-        size: 262144
+      - name: apdp_a
+        offset: 149954560
+        type: E6E98DA2-E22A-4D12-AB33-169E7DEAA507
+        size: 65536
+      - name: multiimgoem_a
+        offset: 150020096
+        type: E126A436-757E-42D0-8D19-0F362F7A62B8
+        size: 32768
+        content:
+          - image: blobs/multi_image.mbn
+      - name: multiimgqti_a
+        offset: 150052864
+        type: 846C6F05-EB46-4C0A-A1A3-3648EF3F9D0E
+        size: 32768
+        content:
+          - image: blobs/multi_image_qti.mbn
+      - name: imagefv_a
+        offset: 150085632
+        type: 17911177-C9E6-4372-933C-804B678E666F
+        size: 1M
+        content:
+          - image: blobs/imagefv.elf
+      - name: gearvm_a
+        offset: 151134208
+        type: 06EF844E-08FC-494E-89EB-396D4D6C5B27
+        size: 16384000
       - name: aop_b
-        offset: 131473408
+        offset: 167518208
         type: B8B27C4C-4B5B-8AB2-502F-A792B590A896
-        size: 524288
-      - name: apdp_b
-        offset: 131997696
-        type: 110F198D-8174-4193-9AF1-5DA94CDC59C9
         size: 262144
-      - name: dtb_b
-        offset: 132259840
-        type: A166F11A-2B39-4FAA-B7E7-F8AA080D0587
-        size: 64M
-      - name: xbl_ramdump_b
-        offset: 199368704
-        type: FF608BF6-AEDF-4084-BEC5-C92AB4E4534D
-        size: 2M
+      - name: shrm_b
+        offset: 167780352
+        type: 39FD6C00-49EB-6BD1-6899-2FB849DD4F75
+        size: 81920
       - name: uefi_b
-        offset: 201465856
+        offset: 167862272
         type: 9F234B5B-0EFB-4313-8E4C-0AF1F605536B
         size: 5M
-      - name: tz_b
-        offset: 206708736
-        type: C832EA16-8B0D-4398-A67B-EBB30EF98E7E
-        size: 4M
-      - name: hyp_b
-        offset: 210903040
-        type: CB45ECA0-504E-42BB-91BA-C9B3236F6A6E
-        size: 8M
-      - name: mdtpsecapp_b
-        offset: 219291648
-        type: 77036CD4-03D5-42BB-8ED1-37E5A88BAA34
-        size: 4M
-      - name: mdtp_b
-        offset: 223485952
-        type: 77036CD4-03D5-42BB-8ED1-37E5A88BAA34
-        size: 32M
-      - name: devcfg_b
-        offset: 257040384
-        type: 169534E7-7809-4240-9763-0BA5DC37B5FF
-        size: 131072
-      - name: qupfw_b
-        offset: 257171456
-        type: F0BDD669-EE04-4F41-84BD-8F3B7B799B6C
-        size: 81920
       - name: uefisecapp_b
-        offset: 257253376
+        offset: 173105152
         type: 538CBDBA-D4A4-4438-A466-D7B356FAC165
         size: 2M
-      - name: imagefv_b
-        offset: 259350528
-        type: 920CFC3D-7285-4A47-9C1C-4A87590E0687
+      - name: xbl_ramdump_b
+        offset: 175202304
+        type: C3E58B09-ABCB-42EA-9F0C-3FA453FA892E
         size: 2M
-      - name: shrm_b
-        offset: 261447680
-        type: 39FD6C00-49EB-6BD1-6899-2FB849DD4F75
+      - name: dtb_b
+        offset: 177299456
+        type: A166F11A-2B39-4FAA-B7E7-F8AA080D0587
+        size: 64M
+      - name: tz_b
+        offset: 244408320
+        type: C832EA16-8B0D-4398-A67B-EBB30EF98E7E
+        size: 4096000
+      - name: hyp_b
+        offset: 248504320
+        type: 3D3E3AD2-8FF3-4975-A7E7-0E8A10B69F0D
+        size: 64M
+      - name: keymaster_b
+        offset: 315613184
+        type: 441EEF80-DE15-4522-9995-563398D94889
+        size: 524288
+      - name: devcfg_b
+        offset: 316137472
+        type: 4E820A31-17E3-447D-B32D-FB339F7EA1A2
         size: 131072
-      - name: multiimgoem_b
-        offset: 261578752
-        type: 3E3E3ECD-C512-4F95-9144-6063826A8970
-        size: 32768
+      - name: qupfw_b
+        offset: 316268544
+        type: 04BA8D53-5091-4958-9CA1-0FE0941D2CBC
+        size: 131072
       - name: cpucp_b
-        offset: 261611520
+        offset: 316399616
         type: 6C1111FB-5354-41DE-AC17-5B6E542BE836
         size: 1M
-      - name: qweslicstore_b
-        offset: 262660096
-        type: 225AF6E5-C009-4B6F-A240-625D1510D1FF
-        size: 262144
+      - name: apdp_b
+        offset: 317448192
+        type: 110F198D-8174-4193-9AF1-5DA94CDC59C9
+        size: 65536
+      - name: multiimgoem_b
+        offset: 317513728
+        type: 3E3E3ECD-C512-4F95-9144-6063826A8970
+        size: 32768
+      - name: multiimgqti_b
+        offset: 317546496
+        type: D30C8B21-DDD9-45B6-8DE0-3165D34395C9
+        size: 32768
+      - name: imagefv_b
+        offset: 317579264
+        type: 920CFC3D-7285-4A47-9C1C-4A87590E0687
+        size: 1M
+      - name: gearvm_b
+        offset: 318627840
+        type: 4D09E70E-F349-11ED-A05B-0242AC120003
+        size: 16384000
+      - name: TZAPPS
+        offset: 335011840
+        type: 14D11C40-2A3D-4F97-882D-103A1EC09333
+        size: 327680
       - name: SYSFW_VERSION
-        offset: 262922240
+        offset: 335339520
         type: 3C44F88B-1878-4C29-B122-EE78766442A7
         size: 4096
-      - name: recoveryinfo
-        offset: 262926336
-        type: 7374B391-291C-49FA-ABC2-0463AB5F713F
-        size: 4096
       - name: devinfo
-        offset: 262930432
+        offset: 335343616
         type: 65ADDCF4-0C5C-4D9A-AC2D-D90B5CBFCD03
         size: 4096
-      - name: questdatafv
-        offset: 262934528
-        type: 7F86D79A-7C83-4FC8-BEF2-7D0A7A97AF23
-        size: 16M
-      - name: qmcs
-        offset: 279711744
-        type: 358740B1-34BD-4E4C-9656-3454F0A8FDD9
-        size: 30M
       - name: dip
-        offset: 311169024
+        offset: 335347712
         type: 4114B077-005D-4E12-AC8C-B493BDA684FB
         size: 1M
+      - name: spunvm
+        offset: 336396288
+        type: E42E2B4C-33B0-429B-B1EF-D341C547022C
+        size: 8M
       - name: splash
-        offset: 312217600
+        offset: 344784896
         type: AD99F201-DC71-4E30-9630-E19EEF553D1B
         size: 34226176
       - name: limits
-        offset: 346443776
+        offset: 379011072
         type: 10A0C19C-516A-5444-5CE3-664C3226A794
         size: 4096
-      - name: limits-cdsp
-        offset: 346447872
-        type: 545D3707-8329-40E8-8B5E-3E554CBDC786
-        size: 4096
+      - name: logfs
+        offset: 379015168
+        type: BC0330EB-3410-4951-A617-03898DBE3372
+        size: 8M
+      - name: emac
+        offset: 387403776
+        type: E7E5EFF9-D224-4EB3-8F0B-1D2A4BE18665
+        size: 524288
+      - name: secdata
+        offset: 387928064
+        type: 76CFC7EF-039D-4E2C-B81E-4DD8C2CB2A93
+        size: 131072
       - name: toolsfv
-        offset: 346451968
+        offset: 388059136
         type: 97745ABA-135A-44C3-9ADC-05616173C24C
         size: 1M
         content:
           - image: blobs/tools.fv
-      - name: logfs
-        offset: 347500544
-        type: BC0330EB-3410-4951-A617-03898DBE3372
-        size: 8M
-      - name: quantumsdk
-        offset: 355889152
-        type: AA9A5C4C-4F1F-7D3A-014A-22BD33BF7191
-        size: 40M
+      - name: softsku
+        offset: 389107712
+        type: 69CFD37F-3D6B-48ED-9739-23015606BE65
+        size: 8192
+      - name: diag_log
+        offset: 389115904
+        type: 3989AF30-5C02-4154-AD00-1D34C816CAC1
+        size: 64M
+      - name: pvm_log
+        offset: 456224768
+        type: 2889C942-FF80-4DA8-A5B8-3F32F285C0D8
+        size: 64M
+      - name: gvm_log
+        offset: 523333632
+        type: 78EBFD49-E8B1-4E75-ABC0-3F2DBC7428DD
+        size: 64M
       - name: logdump
-        offset: 397832192
+        offset: 590442496
         type: 5AF80809-AABB-4943-9168-CDFC38742598
         size: 512M
-      - name: secdata
-        offset: 934703104
-        type: 76CFC7EF-039D-4E2C-B81E-4DD8C2CB2A93
-        size: 24576
-      - name: quantumfv
-        offset: 934727680
-        type: 80C23C26-C3F9-4A19-BB38-1E457DACEB09
-        size: 524288
-      - name: catecontentfv
-        offset: 935251968
-        type: E12D830B-7F62-4F0B-B48A-8178C5BF3AC1
+      - name: recoveryinfo
+        offset: 1127313408
+        type: 7374B391-291C-49FA-ABC2-0463AB5F713F
+        size: 4096
+      - name: xbl_logs
+        offset: 1127317504
+        type: F7EECB66-781A-439A-8955-70E12ED4A7A0
         size: 1M
-      - name: vm-data
-        offset: 936300544
-        type: 21ADB864-C9E7-4C76-BE68-568E20C58439
-        size: 34226176
 
-  # LUN 5: Protected read-write LUN (modem storage, persist)
+  # LUN 5: Protected read-write LUN (persist)
   ufs-lun5:
     schema: gpt
     structure:
-      - name: modemst1
-        offset: 24576
-        type: EBBEADAF-22C9-E33B-8F5D-0E81686A68CB
-        size: 3M
-      - name: modemst2
-        offset: 3170304
-        type: 0A288B1F-22C9-E33B-8F5D-0E81686A68CB
-        size: 3M
-      - name: fsg
-        offset: 6316032
-        type: 638FF8E2-22C9-E33B-8F5D-0E81686A68CB
-        size: 3M
-      - name: fsc
-        offset: 9461760
-        type: 57B90A16-22C9-E33B-8F5D-0E81686A68CB
-        size: 131072
       - name: persist
-        offset: 9592832
-        type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+        offset: 24576
+        type: 6C95E238-E343-4BA8-B489-8681ED22AD0B
         size: 30M
 
 defaults:
