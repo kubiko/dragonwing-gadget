@@ -49,7 +49,7 @@ tools/flashall         qdl wrapper, shipped in the snap
 ```
 
 Services: `tee-supplicant`, `p11-kit-server-0`..`-2` (one p11-kit server per
-OP-TEE pkcs11 slot), `generate-hw-id-key` (same behaviour and interface wiring
+OP-TEE pkcs11 slot, socket activated), `generate-hw-id-key` (same behaviour and interface wiring
 as `imx-gadget`).
 
 ### Adding another QCS6490 board (e.g. Rubik Pi 3)
