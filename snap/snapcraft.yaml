@@ -146,6 +146,8 @@ parts:
   optee-os:
     after:
       - optee-uc-fde
+      - optee-ftpm
+      - ms-tpm-20-ref
       - dev-pub-keys
     plugin: nil
     source: https://github.com/OP-TEE/optee_os.git
@@ -163,6 +165,16 @@ parts:
       - CFG_TEE_CORE_DEBUG: "n"
       - CFG_TA_TEST: "n"
       - CFG_TA_BENCHMARK: "n"
+      # Secure storage on the UFS RPMB besides the REE FS (secure-storage), for
+      # the fTPM: U-Boot measures into it and has no REE FS, only RPMB (the
+      # U-Boot fork routes it to the UFS RPMB LUN, Linux needs the kernel's
+      # UFS RPMB driver). The REE FS keeps working without an RPMB key: no
+      # rollback protection for it from the RPMB.
+      - CFG_RPMB_FS: "y"
+      - CFG_REE_FS_INTEGRITY_RPMB: "n"
+      # The TEE never programs the RPMB key, which is once per device. Without
+      # a key the fTPM refuses sessions and U-Boot and Linux find no TPM.
+      - CFG_RPMB_WRITE_KEY: "n"
       - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
       - CROSS_COMPILE_core: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
       - CROSS_COMPILE_ta_arm64: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
@@ -182,14 +194,26 @@ parts:
            PLATFORM="${OPTEE_PLATFORM}" \
            PLATFORM_FLAVOR="${OPTEE_PLATFORM_FLAVOR}" \
            -j$(nproc)
-      # build again with early TAs
+
+      # fTPM TA against the TA dev kit of that build, its state on the RPMB
+      make -C "${CRAFT_STAGE}/optee-ftpm" \
+           O="${CRAFT_PART_BUILD}/out/ftpm" \
+           TA_DEV_KIT_DIR="${CRAFT_PART_BUILD}/out/export-ta_arm64" \
+           CFG_MS_TPM_20_REF="${CRAFT_STAGE}/ms-tpm-20-ref" \
+           CFG_FTPM_TA_TEE_STORAGE_ID=TEE_STORAGE_PRIVATE_RPMB \
+           -j$(nproc)
+
+      # build again with early TAs; the fTPM has to be one, U-Boot uses it and
+      # cannot load TAs
       make O="${CRAFT_PART_BUILD}/out" \
            PLATFORM="${OPTEE_PLATFORM}" \
            PLATFORM_FLAVOR="${OPTEE_PLATFORM_FLAVOR}" \
            -j$(nproc) \
            CFG_EARLY_TA=y \
            EARLY_TA_PATHS="out/ta/pkcs11/fd02c9da-306c-48c7-a49c-bbd827ae86ee.stripped.elf \
-                  out/ta/fde_key_handler/fd1b2a86-3668-11eb-adc1-0242ac120002.stripped.elf"
+                  out/ta/fde_key_handler/fd1b2a86-3668-11eb-adc1-0242ac120002.stripped.elf \
+                  out/ta/trusted_keys/f04a0fe7-1f5d-4b9b-abf7-619b85b4ce8c.stripped.elf \
+                  out/ftpm/bc50d971-d4c9-42c4-82cb-343fb7f37896.stripped.elf"
 
       # TF-A loads BL32 into a fixed size region, make sure we still fit
       size=$(stat -c %s "${CRAFT_PART_BUILD}/out/core/tee-raw.bin")
