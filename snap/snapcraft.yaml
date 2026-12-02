@@ -192,6 +192,11 @@ parts:
       # The TEE never programs the RPMB key, which is once per device. Without
       # a key the fTPM refuses sessions and U-Boot and Linux find no TPM.
       - CFG_RPMB_WRITE_KEY: "n"
+      # The hardware unique key from the Qualcomm hardware key manager (HWKM),
+      # which lemans uses by default; without it the Kodiak HUK is all zeros.
+      # The RPMB key and the secure storage keys derive from the HUK, so it
+      # must not change once a device is provisioned.
+      - CFG_QCOM_HWKM: "y"
       - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
       - CROSS_COMPILE_core: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
       - CROSS_COMPILE_ta_arm64: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
