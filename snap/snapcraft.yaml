@@ -226,6 +226,13 @@ parts:
       # The TEE never programs the RPMB key, which is once per device. Without
       # a key the fTPM refuses sessions and U-Boot and Linux find no TPM.
       - CFG_RPMB_WRITE_KEY: "n"
+      # The fTPM keeps its NV in 33 RPMB files of 512 bytes, opened one by one
+      # at every boot, and the RPMB FS walks its FAT from the RPMB for every
+      # open, 8 entries per read. Keep the FAT in memory (80 bytes an entry)
+      # and read it in bigger chunks, the fTPM start in U-Boot takes seconds
+      # without.
+      - CFG_RPMB_FS_CACHE_ENTRIES: "64"
+      - CFG_RPMB_FS_RD_ENTRIES: "32"
       # The fTPM keeps its state on RPMB, and enumerates itself once the kernel
       # routes RPMB (staged-optee-ftpm-device-enum.patch picks
       # TA_FLAG_DEVICE_ENUM_RPMB for it): in time for the initrd's measurement
