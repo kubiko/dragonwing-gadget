@@ -1,0 +1,118 @@
+From 1a661f163c69fb7aa557e5c62bdde7f20dd47c3d Mon Sep 17 00:00:00 2001
+From: Ondrej Kubik <ondrej.kubik@canonical.com>
+Date: Thu, 10 Dec 2026 11:15:29 +0000
+Subject: [PATCH 1/2] libutee: add TA_FLAG_DEVICE_ENUM_RPMB
+
+A TA that keeps its state on RPMB explicitly, TEE_STORAGE_PRIVATE_RPMB,
+such as an fTPM beside an REE FS, has no enumeration stage of its own:
+TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE then waits for tee-supplicant,
+which the REE FS needs, and TA_FLAG_DEVICE_ENUM enumerates it before
+the normal world can route RPMB.
+
+Add TA_FLAG_DEVICE_ENUM_RPMB, for a TA to be enumerated once the normal
+world routes RPMB, whatever TEE_STORAGE_PRIVATE is, and widen
+TA_FLAGS_MASK to it.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ lib/libutee/include/user_ta_header.h | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/lib/libutee/include/user_ta_header.h b/lib/libutee/include/user_ta_header.h
+index 5a2f7e4..1576d99 100644
+--- a/lib/libutee/include/user_ta_header.h
++++ b/lib/libutee/include/user_ta_header.h
+@@ -39,6 +39,12 @@
+ 	 *      former utilizes in kernel RPMB routing, and the latter
+ 	 *      depends on tee-supplicant to access secure storage.
+ 	 * TA_FLAG_DEVICE_ENUM_SUPP - at stage 3
++	 * TA_FLAG_DEVICE_ENUM_RPMB - at stage 2, whatever TEE_STORAGE_PRIVATE
++	 *      is using: for a TA which keeps its state on RPMB explicitly
++	 *      (TEE_STORAGE_PRIVATE_RPMB), such as an fTPM beside an REE FS.
++	 *      It is enumerated once its storage is reachable, not before, as
++	 *      with TA_FLAG_DEVICE_ENUM, nor only with tee-supplicant, as with
++	 *      TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE and REE FS.
+ 	 *
+ 	 * The TA is enumerated at stage 2 if
+ 	 * TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE is set and
+@@ -58,7 +64,9 @@
+  */
+ #define TA_FLAG_INSTANCE_KEEP_CRASHED	BIT32(13)
+ 
+-#define TA_FLAGS_MASK			GENMASK_32(13, 0)
++#define TA_FLAG_DEVICE_ENUM_RPMB	BIT32(14) /* with RPMB */
++
++#define TA_FLAGS_MASK			GENMASK_32(14, 0)
+ 
+ struct ta_head {
+ 	TEE_UUID uuid;
+-- 
+2.53.0
+
+From 2cf5faf9eef8ad27b066fff10f239bd726908769 Mon Sep 17 00:00:00 2001
+From: Ondrej Kubik <ondrej.kubik@canonical.com>
+Date: Thu, 10 Dec 2026 11:15:29 +0000
+Subject: [PATCH 2/2] core: pta: device: announce TA_FLAG_DEVICE_ENUM_RPMB at
+ the RPMB stage
+
+Announce the TAs with TA_FLAG_DEVICE_ENUM_RPMB with
+PTA_CMD_GET_DEVICES_RPMB only, once the normal world routes RPMB,
+whether there is an REE FS or not.
+
+An fTPM enumerated earlier, with TA_FLAG_DEVICE_ENUM, is used before its
+storage is reachable: Linux reads it as a hwrng at once, the fTPM writes
+its clock to NV every few seconds, the write fails, and the fTPM keeps
+its state in memory only from then on.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ core/pta/device.c | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/core/pta/device.c b/core/pta/device.c
+index 486bfd6..5fa3395 100644
+--- a/core/pta/device.c
++++ b/core/pta/device.c
+@@ -25,10 +25,12 @@ static void add_ta(uint32_t flags, const TEE_UUID *uuid, uint8_t *buf,
+ 		   uint32_t blen, uint32_t *pos, uint32_t rflags)
+ {
+ 	flags &= (TA_FLAG_DEVICE_ENUM | TA_FLAG_DEVICE_ENUM_SUPP |
+-		  TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE);
++		  TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE |
++		  TA_FLAG_DEVICE_ENUM_RPMB);
+ 	if (flags && flags != TA_FLAG_DEVICE_ENUM &&
+ 	    flags != TA_FLAG_DEVICE_ENUM_SUPP &&
+-	    flags != TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE) {
++	    flags != TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE &&
++	    flags != TA_FLAG_DEVICE_ENUM_RPMB) {
+ 		EMSG(PTA_NAME ": skipping TA %pUl, inconsistent flags", uuid);
+ 		return;
+ 	}
+@@ -122,7 +124,10 @@ static TEE_Result invoke_command(void *pSessionContext __unused,
+ 		 *   - no REE FS: it maps to RPMB, so announce them here.
+ 		 *   - REE FS enabled: it maps to REE FS, already announced on
+ 		 *     the SUPP path; announcing them here too would enumerate
+-		 *     the same device twice, so rflags stays 0.
++		 *     the same device twice, so they are left out.
++		 *
++		 * The DEVICE_ENUM_RPMB devices keep their state on RPMB
++		 * whatever TEE_STORAGE_PRIVATE is, and are announced here only.
+ 		 */
+ 		if (!IS_ENABLED(CFG_RPMB_FS))
+ 			break;
+@@ -131,8 +136,9 @@ static TEE_Result invoke_command(void *pSessionContext __unused,
+ 		if (res)
+ 			return TEE_ERROR_STORAGE_NOT_AVAILABLE;
+ 
++		rflags = TA_FLAG_DEVICE_ENUM_RPMB;
+ 		if (!IS_ENABLED(CFG_REE_FS))
+-			rflags = TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE;
++			rflags |= TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE;
+ 
+ 		break;
+ 	default:
+-- 
+2.53.0
+

@@ -145,6 +145,13 @@ parts:
     source-type: git
     source-tag: 4.11.0
     source-depth: 1
+    override-pull: |
+      craftctl default
+      # snap/local: backport-* are upstream already, staged-* are proposed
+      # upstream, downstream-* stay here; applied in the order of the series
+      # enumerated once its storage is reachable: with its state on RPMB, once
+      # the normal world routes RPMB (TA_FLAG_DEVICE_ENUM_RPMB)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-ftpm-device-enum.patch"
     organize:
       '*': optee-ftpm/
     prime:
@@ -195,6 +202,9 @@ parts:
       git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-csrng-aslr-seed.patch"
       # CSRNG: do not drop random values of zero (upstream ba0706f)
       git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-csrng-zero-values.patch"
+      # TA_FLAG_DEVICE_ENUM_RPMB: the fTPM is enumerated once the normal world
+      # routes RPMB
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-os-device-enum-rpmb.patch"
     build-environment:
       - PATH: "/usr/lib/ccache:${PATH}"
       - ARCH: "arm"
@@ -216,6 +226,12 @@ parts:
       # The TEE never programs the RPMB key, which is once per device. Without
       # a key the fTPM refuses sessions and U-Boot and Linux find no TPM.
       - CFG_RPMB_WRITE_KEY: "n"
+      # The fTPM keeps its state on RPMB, and enumerates itself once the kernel
+      # routes RPMB (staged-optee-ftpm-device-enum.patch picks
+      # TA_FLAG_DEVICE_ENUM_RPMB for it): in time for the initrd's measurement
+      # and the unlock of the disks, not before its NV can be written. U-Boot
+      # binds it at the same stage (U-Boot "optee: enumerate the services that
+      # need RPMB with UFS RPMB too").
       # The hardware unique key from the Qualcomm hardware key manager (HWKM),
       # which lemans uses by default; without it the Kodiak HUK is all zeros.
       # The RPMB key and the secure storage keys derive from the HUK, so it

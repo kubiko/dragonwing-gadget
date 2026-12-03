@@ -1,0 +1,100 @@
+From 7dc85fe6b2e5291e74edc26de8f152ecc12860bf Mon Sep 17 00:00:00 2001
+From: Ondrej Kubik <ondrej.kubik@canonical.com>
+Date: Thu, 10 Dec 2026 11:14:34 +0000
+Subject: [PATCH 2/3] ta: enumerate the fTPM once its storage is reachable
+
+The fTPM keeps its NV state in TEE storage and writes it as it runs
+commands, its clock every few seconds. An REE that uses the TPM before
+the storage is reachable makes such a write fail, and from then on the
+fTPM keeps its NV in memory only: objects, NV indices and hierarchy
+settings created later in that boot are lost at the next one.
+
+TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE has the REE enumerate the fTPM
+once TEE_STORAGE_PRIVATE is reachable. That is right for an fTPM on
+TEE_STORAGE_PRIVATE, but an fTPM with its state on RPMB
+(CFG_FTPM_TA_TEE_STORAGE_ID=TEE_STORAGE_PRIVATE_RPMB) beside an REE FS
+then waits for tee-supplicant, too late for measured boot and the
+unlocking of encrypted disks, and TA_FLAG_DEVICE_ENUM, enumerated at
+once, is used before its storage is reachable.
+
+Pick TA_FLAG_DEVICE_ENUM_RPMB for an fTPM on RPMB where the TA dev kit
+has it: the REE enumerates it once it routes RPMB. Anything else keeps
+TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE. CFG_FTPM_TA_DEVICE_ENUM
+overrides the choice.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ include/user_ta_header_defines.h | 26 +++++++++++++++++++++++++-
+ sub.mk                           |  6 ++++++
+ 2 files changed, 31 insertions(+), 1 deletion(-)
+
+diff --git a/include/user_ta_header_defines.h b/include/user_ta_header_defines.h
+index 3f5586e..be20f5b 100644
+--- a/include/user_ta_header_defines.h
++++ b/include/user_ta_header_defines.h
+@@ -48,13 +48,37 @@
+ #define USER_TA_HEADER_DEFINES_H
+ 
+ #include <ftpm_ta.h>
++#include <tee_api_defines.h>
++#include <tee_api_defines_extensions.h>
++#include <user_ta_header.h>
+ 
+ #define TA_UUID		TA_FTPM_UUID
+ 
++/*
++ * When the REE enumerates the fTPM: once its storage is reachable. The fTPM
++ * writes its NV state as it runs commands, its clock every few seconds, and
++ * a TPM the REE uses before that cannot keep its state.
++ *
++ * With its state on RPMB that is once the normal world routes RPMB,
++ * TA_FLAG_DEVICE_ENUM_RPMB, whatever TEE_STORAGE_PRIVATE is: with an REE FS
++ * besides, TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE would wait for
++ * tee-supplicant, too late for measured boot and disk encryption. Otherwise
++ * it is once TEE_STORAGE_PRIVATE is reachable. CFG_FTPM_TA_DEVICE_ENUM
++ * overrides the choice.
++ */
++#ifndef CFG_FTPM_TA_DEVICE_ENUM
++#if defined(TA_FLAG_DEVICE_ENUM_RPMB) && \
++	CFG_FTPM_TA_TEE_STORAGE_ID == TEE_STORAGE_PRIVATE_RPMB
++#define CFG_FTPM_TA_DEVICE_ENUM	TA_FLAG_DEVICE_ENUM_RPMB
++#else
++#define CFG_FTPM_TA_DEVICE_ENUM	TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE
++#endif
++#endif
++
+ #define TA_FLAGS                (TA_FLAG_SINGLE_INSTANCE | \
+ 				 TA_FLAG_INSTANCE_KEEP_ALIVE | \
+ 				 TA_FLAG_INSTANCE_KEEP_CRASHED | \
+-				 TA_FLAG_DEVICE_ENUM_TEE_STORAGE_PRIVATE)
++				 CFG_FTPM_TA_DEVICE_ENUM)
+ #define TA_STACK_SIZE           (64 * 1024)
+ #define TA_DATA_SIZE            (32 * 1024)
+ 
+diff --git a/sub.mk b/sub.mk
+index 22bd860..339aa2b 100644
+--- a/sub.mk
++++ b/sub.mk
+@@ -1,5 +1,8 @@
+ CFG_FTPM_EMULATE_PPI ?= n
+ CFG_FTPM_TA_TEE_STORAGE_ID ?= TEE_STORAGE_PRIVATE
++# When the REE enumerates the fTPM, a TA_FLAG_DEVICE_ENUM* flag: empty, the
++# fTPM picks it by its storage, see include/user_ta_header_defines.h
++CFG_FTPM_TA_DEVICE_ENUM ?=
+ 
+ #
+ # The fTPM needs to overwrite some of the header files used in the
+@@ -80,6 +83,9 @@ cflags-platform/EventLogPrint.c-y += -Wno-format-truncation
+ cflags-platform/EventLogPrint.c-y += -Wno-restrict
+ 
+ cppflags-y += -DCFG_FTPM_TA_TEE_STORAGE_ID=$(CFG_FTPM_TA_TEE_STORAGE_ID)
++ifneq ($(CFG_FTPM_TA_DEVICE_ENUM),)
++cppflags-y += -DCFG_FTPM_TA_DEVICE_ENUM=$(CFG_FTPM_TA_DEVICE_ENUM)
++endif
+ 
+ srcs-y += platform/AdminPPI.c
+ srcs-y += platform/Cancel.c
+-- 
+2.53.0
+
