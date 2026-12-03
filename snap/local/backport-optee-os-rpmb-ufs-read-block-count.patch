@@ -1,0 +1,39 @@
+From 2ef89d5a4eeb72254f612b9dcc7c4dd331afc608 Mon Sep 17 00:00:00 2001
+From: Carlo Caione <ccaione@baylibre.com>
+Date: Wed, 16 Sep 2026 11:13:10 +0200
+Subject: [PATCH] core: rpmb: include the block count in UFS read requests
+
+UFS obtains the requested read length from the RPMB request frame. The
+shared read path leaves that field zero, although it supplies the count
+in the separate header used by the legacy eMMC transport.
+
+Set the frame block count for UFS before packing the request. Preserve
+the eMMC behavior and the existing response verification. This fixes
+reads on the Hynix UFS device used by the MediaTek Genio 720 EVK.
+
+Fixes: 93b73377dc21 ("core: rpmb: accept UFS devices on the probe interface")
+Signed-off-by: Carlo Caione <ccaione@baylibre.com>
+Acked-by: Jens Wiklander <jens.wiklander@oss.qualcomm.com>
+Reviewed-by: Jorge Ramirez-Ortiz <jorge.ramirez@oss.qualcomm.com>
+(cherry picked from commit e60f5f7ed722d42049c135f473d856b04bdf0345)
+---
+ core/tee/tee_rpmb_fs.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/core/tee/tee_rpmb_fs.c b/core/tee/tee_rpmb_fs.c
+index 9bb4748..4079adf 100644
+--- a/core/tee/tee_rpmb_fs.c
++++ b/core/tee/tee_rpmb_fs.c
+@@ -1457,6 +1457,9 @@ static TEE_Result tee_rpmb_read(uint32_t addr, uint8_t *data,
+ 	rawdata.msg_type = msg_type;
+ 	rawdata.nonce = nonce;
+ 	rawdata.blk_idx = &blk_idx;
++	/* UFS takes the read count from the frame, not an eMMC command. */
++	if (rpmb_ctx->dev_type == OPTEE_RPC_RPMB_UFS)
++		rawdata.block_count = &blkcnt;
+ 	res = tee_rpmb_req_pack(mem.req_hdr, mem.req_data, &rawdata, 1, NULL,
+ 				NULL);
+ 	if (res != TEE_SUCCESS)
+-- 
+2.53.0
+

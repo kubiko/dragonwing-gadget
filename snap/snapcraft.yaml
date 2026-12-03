@@ -171,6 +171,14 @@ parts:
     source-type: git
     source-tag: 4.11.0
     source-depth: 1
+    override-pull: |
+      craftctl default
+      # snap/local: backport-* are upstream already (drop them with the next
+      # release), staged-* are proposed upstream, downstream-* stay here
+      # UFS RPMB: the block count of read requests (upstream e60f5f7)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-rpmb-ufs-read-block-count.patch"
+      # UFS RPMB: reads bounded by the device's transfer limit (upstream 8ea5b40)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-rpmb-bound-reads.patch"
     build-environment:
       - PATH: "/usr/lib/ccache:${PATH}"
       - ARCH: "arm"
