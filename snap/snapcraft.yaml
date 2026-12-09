@@ -291,6 +291,14 @@ parts:
       python3 tools/efivar.py set -i ubootefi.var -n pk  -d "${CRAFT_STAGE}/keys/PK.esl"  -t file
       python3 tools/efivar.py set -i ubootefi.var -n kek -d "${CRAFT_STAGE}/keys/KEK.esl" -t file
       python3 tools/efivar.py set -i ubootefi.var -n db  -d "${CRAFT_STAGE}/keys/db.esl"  -t file
+      # Deployed mode: U-Boot then measures DeployedMode and AuditMode into
+      # PCR 1, and PCR 7 holds what secboot predicts, the secure boot
+      # configuration and the db entries that verified the boot. In user mode
+      # U-Boot measures DeployedMode then AuditMode into PCR 7, and the keys a
+      # TPM sealed did not unseal. U-Boot keeps no EFI variables (no FAT, no
+      # store): the mode comes from this preseed on every boot, and a build
+      # without it is in user mode again.
+      python3 tools/efivar.py set -i ubootefi.var -n DeployedMode -d 1 -t u8 -a BS,RT
 
       env_part=$(part "${BOOT_STATE_PARTITION}")
       sed -e "s|@BL33_BASE@|${TFA_BL33_BASE}|" -e "s|@ENV_PARTITION@|${env_part}|" \
