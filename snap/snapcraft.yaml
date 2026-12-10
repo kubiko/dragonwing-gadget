@@ -149,6 +149,9 @@ parts:
       craftctl default
       # snap/local: backport-* are upstream already, staged-* are proposed
       # upstream, downstream-* stay here; applied in the order of the series
+      # a commit of NV that did not reach the RPMB puts the TPM in failure
+      # mode, instead of NV going on in memory only, lost at the next boot
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-ftpm-nv-commit-error.patch"
       # enumerated once its storage is reachable: with its state on RPMB, once
       # the normal world routes RPMB (TA_FLAG_DEVICE_ENUM_RPMB)
       git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-ftpm-device-enum.patch"
