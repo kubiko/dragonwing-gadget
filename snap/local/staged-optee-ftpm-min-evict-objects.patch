@@ -1,0 +1,53 @@
+From dfc58c6870caea102751b471e28aeb815f0f0b4a Mon Sep 17 00:00:00 2001
+From: Ondrej Kubik <ondrej.kubik@canonical.com>
+Date: Thu, 10 Dec 2026 09:27:55 +0000
+Subject: [PATCH 3/3] sub.mk: make the persistent objects the TPM guarantees
+ configurable
+
+The fTPM reports TPM2_PT_HR_PERSISTENT_MIN as 2, the reference
+implementation's MIN_EVICT_OBJECTS, where the TCG PC Client Platform
+TPM Profile requires 7. Software that checks a TPM for the PC Client
+features before it relies on them, as secboot does for full disk
+encryption, then finds the fTPM is not one.
+
+CFG_FTPM_MIN_EVICT_OBJECTS sets MIN_EVICT_OBJECTS. It reserves no NV of
+its own: the TPM keeps room for that many persistent objects when an NV
+index is defined, so a TPM with NV state already keeps it. With the
+16 KiB of NV of the reference profile and 2048-bit RSA, 7 objects take
+8484 of the 12400 bytes of the dynamic area. Unset, the default stays.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ sub.mk | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/sub.mk b/sub.mk
+index 339aa2b..0758f97 100644
+--- a/sub.mk
++++ b/sub.mk
+@@ -3,6 +3,11 @@ CFG_FTPM_TA_TEE_STORAGE_ID ?= TEE_STORAGE_PRIVATE
+ # When the REE enumerates the fTPM, a TA_FLAG_DEVICE_ENUM* flag: empty, the
+ # fTPM picks it by its storage, see include/user_ta_header_defines.h
+ CFG_FTPM_TA_DEVICE_ENUM ?=
++# The number of persistent objects the TPM guarantees room for,
++# TPM2_PT_HR_PERSISTENT_MIN: the reference implementation's 2 when empty. The
++# TCG PC Client Platform TPM Profile requires 7, which software that checks a
++# TPM for PC Client features expects.
++CFG_FTPM_MIN_EVICT_OBJECTS ?=
+ 
+ #
+ # The fTPM needs to overwrite some of the header files used in the
+@@ -86,6 +91,9 @@ cppflags-y += -DCFG_FTPM_TA_TEE_STORAGE_ID=$(CFG_FTPM_TA_TEE_STORAGE_ID)
+ ifneq ($(CFG_FTPM_TA_DEVICE_ENUM),)
+ cppflags-y += -DCFG_FTPM_TA_DEVICE_ENUM=$(CFG_FTPM_TA_DEVICE_ENUM)
+ endif
++ifneq ($(CFG_FTPM_MIN_EVICT_OBJECTS),)
++cppflags-y += -DMIN_EVICT_OBJECTS=$(CFG_FTPM_MIN_EVICT_OBJECTS)
++endif
+ 
+ srcs-y += platform/AdminPPI.c
+ srcs-y += platform/Cancel.c
+-- 
+2.53.0
+

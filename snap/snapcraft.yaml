@@ -155,6 +155,8 @@ parts:
       # enumerated once its storage is reachable: with its state on RPMB, once
       # the normal world routes RPMB (TA_FLAG_DEVICE_ENUM_RPMB)
       git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-ftpm-device-enum.patch"
+      # CFG_FTPM_MIN_EVICT_OBJECTS: the persistent objects the TPM guarantees
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/staged-optee-ftpm-min-evict-objects.patch"
     organize:
       '*': optee-ftpm/
     prime:
@@ -242,6 +244,13 @@ parts:
       # and the unlock of the disks, not before its NV can be written. U-Boot
       # binds it at the same stage (U-Boot "optee: enumerate the services that
       # need RPMB with UFS RPMB too").
+      # The fTPM guarantees room for 7 persistent objects, as the TCG PC Client
+      # profile requires, and not the reference implementation's 2: secboot
+      # checks a TPM for the PC Client features, and an fTPM that reports 2 is
+      # "not a PC-Client TPM" to it. A reservation, not an NV layout change, so
+      # a provisioned fTPM keeps its state: 7 objects take 8484 of the 12400
+      # bytes of dynamic NV, Ubuntu Core uses 2 and an NV counter.
+      - CFG_FTPM_MIN_EVICT_OBJECTS: "7"
       # The hardware unique key from the Qualcomm hardware key manager (HWKM),
       # which lemans uses by default; without it the Kodiak HUK is all zeros.
       # The RPMB key and the secure storage keys derive from the HUK, so it
