@@ -1,4 +1,12 @@
 device-tree-origin: kernel
+# Kernel arguments snapd may append on the device, with
+# 'snap set system system.kernel.cmdline-append=...', which the measured boot
+# binds as it does the rest of the command line: the device tree overlays
+# ukiboot applies, configurations of the kernel snap's FIT of device trees.
+# Only a boot that passes snapd's arguments has them: the fTPM's.
+kernel-cmdline:
+  allow:
+    - uc.dt-overlays=*
 # Single source of truth for the partitioning of the UFS device. One volume per
 # UFS LUN (ufs-lun<N>). At build time tools/gen-partition-xml.py generates
 # partition.xml from this file, ptool then creates gpt_*.bin, patch<N>.xml and

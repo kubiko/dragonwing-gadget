@@ -507,11 +507,15 @@ parts:
       # the kernel snap, which the FDE TA v2 measures and the kernel-on-boot
       # toggle copies. snapd never copies it into the device's env.
       touch "${CRAFT_PART_INSTALL}/ubootpart.conf"
+      # snapd seals the keys to the fTPM, as on grub, booting the UKI of the
+      # kernel snap
+      touch "${CRAFT_PART_INSTALL}/ubootpart-tpm.conf"
       printf 'dtbs_filename=%s\n' "${UBOOT_FIT_IMAGE}" | ./tools/mkenvimage -r -s 8192 \
           -o "${CRAFT_PART_INSTALL}/ubootpart.sel" -
     prime:
       - ubootpart.sel
       - ubootpart.conf
+      - ubootpart-tpm.conf
 
   # ---------------------------------------------------------------- TF-A
   qtisec:
@@ -628,7 +632,7 @@ parts:
               --in "${CRAFT_STAGE}" --out "${CRAFT_PART_INSTALL}/blobs" \
               --workdir "${CRAFT_PART_BUILD}" \
               --board-conf "${CRAFT_PROJECT_DIR}/board/board.conf"
-          sec_state=test
+          sec_state=test-tpm
           ;;
         custom)
           "${CRAFT_PROJECT_DIR}/snap/local/sign-boot-assets" sign \
