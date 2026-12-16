@@ -1,0 +1,43 @@
+From 28c1bfb29704d72fa520c566434d126c5e75df7b Mon Sep 17 00:00:00 2001
+From: Mohd Habeeb Ur Rehman <mrehman@qti.qualcomm.com>
+Date: Tue, 3 Nov 2026 17:46:06 +0530
+Subject: [PATCH 8/8] drivers: qcom: rng: update CSRNG read handling
+
+Once DATA_AVAIL is asserted, the random value can be
+read directly from DATA_OUT.
+
+Polling DATA_OUT until a non-zero value is returned
+incorrectly filters out valid random values of zero,
+which skews the random number distribution.
+
+Read DATA_OUT directly after DATA_AVAIL is observed.
+
+Fixes: ff114e13926a ("drivers: qcom: prng: add PRNG driver")
+Reviewed-by: Sumit Garg <sumit.garg@oss.qualcomm.com>
+Reviewed-by: Basant Kumar <basantk@qti.qualcomm.com>
+Signed-off-by: Mohd Habeeb Ur Rehman <mrehman@qti.qualcomm.com>
+(cherry picked from commit ba0706f941599e28cde89f001de6dd0b60121228)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ core/drivers/qcom/rng/qcom-csrng.c | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/core/drivers/qcom/rng/qcom-csrng.c b/core/drivers/qcom/rng/qcom-csrng.c
+index da2c80e14..80a55756d 100644
+--- a/core/drivers/qcom/rng/qcom-csrng.c
++++ b/core/drivers/qcom/rng/qcom-csrng.c
+@@ -49,10 +49,7 @@ TEE_Result hw_get_random_bytes_nolock(void *buf, size_t len)
+ 			continue;
+ 		}
+ 
+-		while ((val = io_read32(base + QCOM_RNG_DATA_OUT)) == 0) {
+-			if (timeout_elapsed(to))
+-				return TEE_ERROR_BUSY;
+-		}
++		val = io_read32(base + QCOM_RNG_DATA_OUT);
+ 
+ 		for (size_t i = 0; i < sizeof(val) && len; i++) {
+ 			*out++ = (uint8_t)(val >> (i * 8));
+-- 
+2.53.0
+

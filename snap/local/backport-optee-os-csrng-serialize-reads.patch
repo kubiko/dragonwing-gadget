@@ -1,0 +1,116 @@
+From 2c6f7bec0cf2650b207e5228390019c0ae12f5f9 Mon Sep 17 00:00:00 2001
+From: Selvam Sathappan Periakaruppan <selvam.periakaruppan@oss.qualcomm.com>
+Date: Tue, 27 Oct 2026 15:15:36 +0530
+Subject: [PATCH 6/8] drivers: qcom: csrng: serialize reads and add an early
+ read path
+
+The RNG is a single device shared by all callers, and a read is a status
+poll followed by one or more data reads. Serialize hw_get_random_bytes()
+with a mutex so that concurrent callers cannot interleave their accesses
+to the device.
+
+A mutex cannot be taken before the MMU is enabled, as no thread exists
+yet, which rules out early boot users such as the ASLR seed. Move the
+read itself to hw_get_random_bytes_nolock(), which does no locking and
+can be called from that stage, where only the primary core is running
+and there is nothing to serialize against.
+
+With the MMU off the registers are accessed through their physical
+address, and through the mapping created by qcom_csrng_init() once it is
+on, using io_pa_or_va_secure(). The check for an unmapped base is
+dropped, as io_pa_or_va_secure() asserts that the registers are mapped.
+
+Signed-off-by: Selvam Sathappan Periakaruppan <selvam.periakaruppan@oss.qualcomm.com>
+Reviewed-by: Sumit Garg <sumit.garg@oss.qualcomm.com>
+(cherry picked from commit 9f6f0793194f9f0602f72781f74ee52bfb68078d)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ core/drivers/qcom/rng/qcom-csrng.c | 36 +++++++++++++++++++-----------
+ 1 file changed, 23 insertions(+), 13 deletions(-)
+
+diff --git a/core/drivers/qcom/rng/qcom-csrng.c b/core/drivers/qcom/rng/qcom-csrng.c
+index 1b7c6a15b..e799a8ecd 100644
+--- a/core/drivers/qcom/rng/qcom-csrng.c
++++ b/core/drivers/qcom/rng/qcom-csrng.c
+@@ -6,7 +6,9 @@
+ #include <initcall.h>
+ #include <io.h>
+ #include <kernel/delay.h>
++#include <kernel/mutex.h>
+ #include <mm/core_memprot.h>
++#include <mm/core_mmu.h>
+ #include <platform_config.h>
+ #include <rng_support.h>
+ 
+@@ -18,35 +20,34 @@
+ 
+ #define QCOM_RNG_TIMEOUT_US			1000000
+ 
+-static struct {
+-	paddr_t pa;
+-	vaddr_t va;
+-} rng = {
++static struct mutex rng_lock = MUTEX_INITIALIZER;
++
++static struct io_pa_va rng = {
+ 	.pa = QCOM_RNG_REG_BASE,
+ };
+ 
+-TEE_Result hw_get_random_bytes(void *buf, size_t len)
++/* No lock, so it can be used before the MMU is enabled (registers via PA) */
++TEE_Result hw_get_random_bytes_nolock(void *buf, size_t len)
+ {
+ 	uint8_t *out = buf;
++	vaddr_t base = 0;
+ 	uint32_t val = 0;
+ 	uint64_t to = 0;
+ 
+-	if (!rng.va)
+-		return TEE_ERROR_NOT_SUPPORTED;
+-
+ 	if (!out || !len)
+ 		return TEE_ERROR_BAD_PARAMETERS;
+ 
++	base = io_pa_or_va_secure(&rng, QCOM_RNG_REG_SIZE);
+ 	to = timeout_init_us(QCOM_RNG_TIMEOUT_US);
+ 	while (len) {
+-		if (!(io_read32(rng.va + QCOM_RNG_STATUS) &
++		if (!(io_read32(base + QCOM_RNG_STATUS) &
+ 		      QCOM_RNG_STATUS_DATA_AVAIL_BMSK)) {
+ 			if (timeout_elapsed(to))
+ 				return TEE_ERROR_BUSY;
+ 			continue;
+ 		}
+ 
+-		while ((val = io_read32(rng.va + QCOM_RNG_DATA_OUT)) == 0) {
++		while ((val = io_read32(base + QCOM_RNG_DATA_OUT)) == 0) {
+ 			if (timeout_elapsed(to))
+ 				return TEE_ERROR_BUSY;
+ 		}
+@@ -60,11 +61,20 @@ TEE_Result hw_get_random_bytes(void *buf, size_t len)
+ 	return TEE_SUCCESS;
+ }
+ 
++TEE_Result hw_get_random_bytes(void *buf, size_t len)
++{
++	TEE_Result res = TEE_ERROR_GENERIC;
++
++	mutex_lock(&rng_lock);
++	res = hw_get_random_bytes_nolock(buf, len);
++	mutex_unlock(&rng_lock);
++
++	return res;
++}
++
+ static TEE_Result qcom_csrng_init(void)
+ {
+-	rng.va = (vaddr_t)core_mmu_add_mapping(MEM_AREA_IO_SEC, rng.pa,
+-					       QCOM_RNG_REG_SIZE);
+-	if (!rng.va)
++	if (!core_mmu_add_mapping(MEM_AREA_IO_SEC, rng.pa, QCOM_RNG_REG_SIZE))
+ 		return TEE_ERROR_GENERIC;
+ 
+ 	return TEE_SUCCESS;
+-- 
+2.53.0
+

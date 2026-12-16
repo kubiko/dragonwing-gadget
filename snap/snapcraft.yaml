@@ -179,6 +179,22 @@ parts:
       git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-rpmb-ufs-read-block-count.patch"
       # UFS RPMB: reads bounded by the device's transfer limit (upstream 8ea5b40)
       git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-rpmb-bound-reads.patch"
+      # lemans: an LPASS power collapse poll that times out fails with TEE_ERROR_TIMEOUT (upstream f5412d4)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-lemans-lpass-collapse-timeout.patch"
+      # lemans: reset a GP-DSP that its PDC holds in low power (upstream 61dee35)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-lemans-gpdsp-pdc-reset.patch"
+      # PAS TA: authenticate the metadata before passing it to the PTA (upstream ce9a0c0)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-pas-ta-metadata-auth.patch"
+      # PAS: put a subsystem back into reset when its start fails (upstream 2ce163c)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-pas-reset-on-start-failure.patch"
+      # PAS TA: save the metadata whether or not it is authenticated (TOCTOU) (upstream d751196)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-pas-ta-metadata-copy.patch"
+      # CSRNG: serialize the reads of the shared RNG (upstream 9f6f079)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-csrng-serialize-reads.patch"
+      # CSRNG: seed the core ASLR from the hardware RNG (upstream 279e074)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-csrng-aslr-seed.patch"
+      # CSRNG: do not drop random values of zero (upstream ba0706f)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-optee-os-csrng-zero-values.patch"
     build-environment:
       - PATH: "/usr/lib/ccache:${PATH}"
       - ARCH: "arm"

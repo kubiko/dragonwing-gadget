@@ -1,0 +1,60 @@
+From c245c2ee163db12a9e76496a656e761c69b41de7 Mon Sep 17 00:00:00 2001
+From: Selvam Sathappan Periakaruppan <selvam.periakaruppan@oss.qualcomm.com>
+Date: Tue, 27 Oct 2026 15:19:42 +0530
+Subject: [PATCH 7/8] drivers: qcom: csrng: seed the core ASLR from the
+ hardware RNG
+
+CFG_CORE_ASLR is enabled by default but the platform provides no seed,
+so the core is always loaded at the same virtual address and the default
+plat_get_aslr_seed() only logs "Warning: no ASLR seed".
+
+Override plat_get_aslr_seed() in the CSRNG driver. It runs before the
+MMU is enabled, so read the seed with hw_get_random_bytes_nolock().
+Panic if no seed can be read rather than silently running without ASLR.
+The targets without the CSRNG do not build the driver and keep the
+behavior of the default.
+
+Signed-off-by: Selvam Sathappan Periakaruppan <selvam.periakaruppan@oss.qualcomm.com>
+Reviewed-by: Sumit Garg <sumit.garg@oss.qualcomm.com>
+(cherry picked from commit 279e074b44160d241a6b366725259253b07af9b6)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ core/drivers/qcom/rng/qcom-csrng.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/core/drivers/qcom/rng/qcom-csrng.c b/core/drivers/qcom/rng/qcom-csrng.c
+index e799a8ecd..da2c80e14 100644
+--- a/core/drivers/qcom/rng/qcom-csrng.c
++++ b/core/drivers/qcom/rng/qcom-csrng.c
+@@ -5,8 +5,10 @@
+ 
+ #include <initcall.h>
+ #include <io.h>
++#include <kernel/boot.h>
+ #include <kernel/delay.h>
+ #include <kernel/mutex.h>
++#include <kernel/panic.h>
+ #include <mm/core_memprot.h>
+ #include <mm/core_mmu.h>
+ #include <platform_config.h>
+@@ -72,6 +74,17 @@ TEE_Result hw_get_random_bytes(void *buf, size_t len)
+ 	return res;
+ }
+ 
++/* Called before the MMU is enabled */
++unsigned long plat_get_aslr_seed(void)
++{
++	unsigned long seed = 0;
++
++	if (hw_get_random_bytes_nolock(&seed, sizeof(seed)))
++		panic("Failed to get the ASLR seed");
++
++	return seed;
++}
++
+ static TEE_Result qcom_csrng_init(void)
+ {
+ 	if (!core_mmu_add_mapping(MEM_AREA_IO_SEC, rng.pa, QCOM_RNG_REG_SIZE))
+-- 
+2.53.0
+

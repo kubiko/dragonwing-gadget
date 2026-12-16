@@ -1,0 +1,132 @@
+From 120e910541bed5812d16735743a0022d02903f64 Mon Sep 17 00:00:00 2001
+From: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Date: Fri, 16 Oct 2026 13:20:56 -0400
+Subject: [PATCH 4/8] pta: qcom: pas: reset the subsystem when a start fails
+
+pas_platform_auth_and_reset() returns as soon as a step of the
+QCOM_PAS_RESET_CLK_FULL or QCOM_PAS_RESET_CLK_ENABLE sequence fails. A
+failure in fw_start() or qcom_clock_enable_pas_processor() can leave the
+core released from reset and running. Linux then releases the firmware
+memory without stopping the processor, and the next start begins from
+that state instead of from reset. On an RB3 Gen 2 with a CDSP start made
+to fail once fw_start() has released the core, the next start cannot
+turn the subsystem clocks on, and the console goes silent about 40
+seconds later:
+
+  E/TC:? 0 pas_platform_auth_and_reset:213 Failed to enable clocks: -53247
+  arm-smmu 15000000.iommu: Runtime PM usage count underflow!
+  (512 more)
+
+On these failures call the subsystem's fw_shutdown() and return the
+original error; log a failed shutdown separately, which is all that
+happens where fw_shutdown() is not implemented. A failed
+qcom_clock_enable() has not released the core and is returned as
+before. With QCOM_PAS_RESET_NONE, fw_start() only fails before it
+releases the core, so that path is unchanged.
+
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Acked-by: Sumit Garg <sumit.garg@oss.qualcomm.com>
+[backport to 4.11.0: 4.11.0 has no loaded-state tracking (upstream
+ 3af174b0d) and no dependency check, so the CLK_FULL and CLK_ENABLE cases
+ return pas_clk_start() directly]
+(cherry picked from commit 2ce163c36f00c03320b21098d83e22a5da4fa313)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ core/pta/qcom/pas/pas_core.c            | 55 +++++++++++++++++--------
+ core/pta/qcom/pas/platform/pas_subsys.h |  3 ++
+ 2 files changed, 41 insertions(+), 17 deletions(-)
+
+diff --git a/core/pta/qcom/pas/pas_core.c b/core/pta/qcom/pas/pas_core.c
+index 37847c6e8..b7d493e95 100644
+--- a/core/pta/qcom/pas/pas_core.c
++++ b/core/pta/qcom/pas/pas_core.c
+@@ -94,10 +94,46 @@ TEE_Result pas_platform_set_remote_state(uint32_t pas_id, uint32_t state)
+ 	return subsys->ops->fw_set_state(&subsys->data, state);
+ }
+ 
++/*
++ * Once fw_start() has run, a failed start may leave the core running, and
++ * Linux releases the firmware memory without stopping it: put the subsystem
++ * back into reset so that a later start boots it from reset.
++ */
++static TEE_Result pas_clk_start(struct qcom_pas_subsys *subsys)
++{
++	struct qcom_pas_data *data = &subsys->data;
++	TEE_Result res = TEE_ERROR_GENERIC;
++	TEE_Result rc = TEE_ERROR_NOT_SUPPORTED;
++
++	res = qcom_clock_enable(data->clk_group);
++	if (res)
++		return res;
++
++	res = subsys->ops->fw_start(data);
++	if (res)
++		goto err;
++
++	if (subsys->reset_seq == QCOM_PAS_RESET_CLK_FULL) {
++		res = qcom_clock_enable_pas_processor(data->clk_group);
++		if (res)
++			goto err;
++	}
++
++	return TEE_SUCCESS;
++
++err:
++	if (subsys->ops->fw_shutdown)
++		rc = subsys->ops->fw_shutdown(data);
++	if (rc)
++		EMSG("PAS %#"PRIx32": reset after start error %#"PRIx32
++		     " failed: %#"PRIx32, data->pas_id, res, rc);
++
++	return res;
++}
++
+ TEE_Result pas_platform_auth_and_reset(uint32_t pas_id)
+ {
+ 	struct qcom_pas_subsys *subsys = qcom_pas_lookup(pas_id);
+-	TEE_Result res = TEE_ERROR_GENERIC;
+ 	struct qcom_pas_data *data = NULL;
+ 
+ 	if (!subsys)
+@@ -109,23 +145,8 @@ TEE_Result pas_platform_auth_and_reset(uint32_t pas_id)
+ 
+ 	switch (subsys->reset_seq) {
+ 	case QCOM_PAS_RESET_CLK_FULL:
+-		res = qcom_clock_enable(data->clk_group);
+-		if (res != TEE_SUCCESS)
+-			return res;
+-
+-		res = subsys->ops->fw_start(data);
+-		if (res != TEE_SUCCESS)
+-			return res;
+-
+-		return qcom_clock_enable_pas_processor(data->clk_group);
+ 	case QCOM_PAS_RESET_CLK_ENABLE:
+-		res = qcom_clock_enable(data->clk_group);
+-		if (res != TEE_SUCCESS) {
+-			EMSG("Failed to enable clocks: %d", res);
+-			return res;
+-		}
+-
+-		return subsys->ops->fw_start(data);
++		return pas_clk_start(subsys);
+ 	case QCOM_PAS_RESET_NONE:
+ 		return subsys->ops->fw_start(data);
+ 	default:
+diff --git a/core/pta/qcom/pas/platform/pas_subsys.h b/core/pta/qcom/pas/platform/pas_subsys.h
+index ee6df97ba..aca3f0fe6 100644
+--- a/core/pta/qcom/pas/platform/pas_subsys.h
++++ b/core/pta/qcom/pas/platform/pas_subsys.h
+@@ -42,6 +42,9 @@ struct qcom_pas_ops {
+  * @QCOM_PAS_RESET_CLK_ENABLE: qcom_clock_enable() then fw_start().
+  * @QCOM_PAS_RESET_CLK_FULL:   qcom_clock_enable(), fw_start(), then
+  *                             qcom_clock_enable_pas_processor().
++ *
++ * If a CLK_ENABLE or CLK_FULL start fails in or after fw_start, fw_shutdown
++ * puts the subsystem back into reset.
+  */
+ enum qcom_pas_reset_seq {
+ 	QCOM_PAS_RESET_NONE = 0,
+-- 
+2.53.0
+

@@ -1,0 +1,61 @@
+From 205373d9ce7d57d031025e486a10413906482d57 Mon Sep 17 00:00:00 2001
+From: Harshal Dev <harshal.dev@oss.qualcomm.com>
+Date: Fri, 30 Oct 2026 12:43:58 +0530
+Subject: [PATCH 3/8] ta: qcom_pas: Ensure metadata auth before invoking PTA
+
+The user TA passes the metadata pointer received from the kernel to the
+Pseudo TA without authenticating it. This makes it possible for the PTA
+to receive a malicious metadata blob from the kernel.
+
+Ensure the user TA authenticates the blob before passing it to the PTA.
+
+Reviewed-by: Sumit Garg <sumit.garg@oss.qualcomm.com>
+Reviewed-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Tested-by: Harikrishna <hart@qti.qualcomm.com> (IPQ96xx)
+Tested-by: Akhilesh Kumar Verma <akhiverm@qti.qualcomm.com> (Shikra)
+Signed-off-by: Harshal Dev <harshal.dev@oss.qualcomm.com>
+(cherry picked from commit ce9a0c07f1f82f681d864664cc4fc8e65f0a108c)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ ta/qcom_pas/src/qcom_pas.c | 19 ++++++++++++++-----
+ 1 file changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/ta/qcom_pas/src/qcom_pas.c b/ta/qcom_pas/src/qcom_pas.c
+index 36e32dbea..25f8742a7 100644
+--- a/ta/qcom_pas/src/qcom_pas.c
++++ b/ta/qcom_pas/src/qcom_pas.c
+@@ -20,17 +20,26 @@ static TEE_Result qcom_pas_init_image(struct qcom_pas_session *s, uint32_t pt,
+ 				      TEE_Param params[TEE_NUM_PARAMS])
+ {
+ 	TEE_Result res = TEE_ERROR_GENERIC;
++	uint32_t pas_id = 0;
+ 
+-	res = TEE_InvokeTACommand(pta_session, TEE_TIMEOUT_INFINITE,
+-				  PTA_QCOM_PAS_INIT_IMAGE, pt, params, NULL);
++	res = pas_auth_save_metadata(s, pt, params);
+ 	if (res)
+ 		return res;
+ 
+-	res = pas_auth_save_metadata(s, pt, params);
++	pas_id = params[0].value.a;
++	res = pas_auth_prepare_and_authenticate(s, pas_id);
+ 	if (res)
+-		return res;
++		goto out;
++
++	res = TEE_InvokeTACommand(pta_session, TEE_TIMEOUT_INFINITE,
++				  PTA_QCOM_PAS_INIT_IMAGE, pt, params, NULL);
++	if (res)
++		goto out;
+ 
+-	return pas_auth_prepare_and_authenticate(s, params[0].value.a);
++	return res;
++out:
++	pas_auth_release_metadata(s, pas_id);
++	return res;
+ }
+ 
+ static TEE_Result qcom_pas_auth_and_reset(struct qcom_pas_session *s,
+-- 
+2.53.0
+
