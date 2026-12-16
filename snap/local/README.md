@@ -9,5 +9,6 @@ Each file says by its prefix where it stands upstream:
 - `downstream-<project>-*.patch`: specific to this gadget or board, not meant
   for upstream.
 
-`<project>` is the part that applies it: `optee-os` or `optee-ftpm`. They are
-applied in the order of their series, see `snap/snapcraft.yaml`.
+`<project>` is the part that applies it: `optee-os`, `optee-ftpm` or
+`arm-trusted-firmware`. They are applied in the order of their series, see
+`snap/snapcraft.yaml`.

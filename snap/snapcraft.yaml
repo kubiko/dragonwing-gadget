@@ -487,6 +487,26 @@ parts:
     source-type: git
     source-tag: v2.15.0
     source-depth: 1
+    override-pull: |
+      craftctl default
+      # snap/local: backport-* are upstream already (drop them with the next
+      # release), staged-* are proposed upstream, downstream-* stay here
+      # kodiak: never map the PIMEM (TA execution area) non-secure (upstream e7b9aab)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-kodiak-pimem-bounds.patch"
+      # lemans: never map the PIMEM (TA execution area) non-secure (upstream 512cf71)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-lemans-pimem-bounds.patch"
+      # refuse the secure IO SiP calls of secure world callers (upstream c035277)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-secure-io-secure-callers.patch"
+      # enable the CVE-2025-10263 workaround (upstream 6543a5c)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-cve-2025-10263.patch"
+      # SYSTEM_RESET is a PMIC hard reset, the IQ-9075 never comes back from a warm one (upstream aca9958)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-pmic-hard-reset.patch"
+      # read the xPU syndrome at its byte offsets, BL31 panics otherwise (upstream 8403a27)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-xpu-syndrome-offsets.patch"
+      # 64-bit watchdog CPU state bitmaps (upstream 70c8ec0)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-watchdog-cpu-bitmaps.patch"
+      # allow the dload mode register in the secure IO list (upstream 5620e8f)
+      git apply "${CRAFT_PROJECT_DIR}/snap/local/backport-arm-trusted-firmware-dload-secure-io.patch"
     build-environment:
       - CROSS_COMPILE: "${CRAFT_ARCH_TRIPLET_BUILD_FOR}-"
       - PATH: "/usr/lib/ccache:${PATH}"

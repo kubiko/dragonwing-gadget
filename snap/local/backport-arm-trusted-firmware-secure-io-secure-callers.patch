@@ -1,0 +1,55 @@
+From 7bfa02d9cefab6815b1e1880714e6341f6f8f91d Mon Sep 17 00:00:00 2001
+From: Jorge Ramirez-Ortiz <jorge.ramirez@oss.qualcomm.com>
+Date: Tue, 28 Apr 2026 11:26:57 +0200
+Subject: [PATCH 3/8] fix(qti): disallow secure IO accesses from secure world
+ callers
+
+SECURE_IO_READ and SECURE_IO_WRITE SMC calls must not be serviced when
+the caller originates from the secure world.
+
+Change-Id: I6dea64e110184f73868ac188fca2d755999d576d
+Signed-off-by: Jorge Ramirez-Ortiz <jorge.ramirez@oss.qualcomm.com>
+(cherry picked from commit c03527766ce2d9dfc5205b4ba8dfdf5a3dacc7d2)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ plat/qti/common/src/qti_syscall.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/plat/qti/common/src/qti_syscall.c b/plat/qti/common/src/qti_syscall.c
+index 2a232dafc..bc0f79cbf 100644
+--- a/plat/qti/common/src/qti_syscall.c
++++ b/plat/qti/common/src/qti_syscall.c
+@@ -103,9 +103,9 @@ static bool qti_check_syscall_availability(u_register_t smc_fid,
+ 	case QTI_SIP_SVC_UID_ID:
+ 	case QTI_SIP_SVC_VERSION_ID:
+ 	case QTI_SIP_SVC_AVAILABLE_ID:
++		return true;
+ 	case QTI_SIP_SVC_SECURE_IO_READ_ID:
+ 	case QTI_SIP_SVC_SECURE_IO_WRITE_ID:
+-		return true;
+ 	case QTI_SIP_SVC_MEM_ASSIGN_ID:
+ 		if (is_caller_secure(flags)) {
+ 			return false;
+@@ -417,6 +417,9 @@ static uintptr_t qti_sip_handler(uint32_t smc_fid,
+ 		}
+ 	case QTI_SIP_SVC_SECURE_IO_READ_ID:
+ 		{
++			if (is_caller_secure(flags)) {
++				SMC_RET1(handle, QTI_SIP_NOT_SUPPORTED);
++			}
+ 			if ((x1 == QTI_SIP_SVC_SECURE_IO_READ_PARAM_ID) &&
+ 			    qti_is_secure_io_access_allowed(x2)) {
+ 				SMC_RET2(handle, QTI_SIP_SUCCESS,
+@@ -427,6 +430,9 @@ static uintptr_t qti_sip_handler(uint32_t smc_fid,
+ 		}
+ 	case QTI_SIP_SVC_SECURE_IO_WRITE_ID:
+ 		{
++			if (is_caller_secure(flags)) {
++				SMC_RET1(handle, QTI_SIP_NOT_SUPPORTED);
++			}
+ 			if ((x1 == QTI_SIP_SVC_SECURE_IO_WRITE_PARAM_ID) &&
+ 			    qti_is_secure_io_access_allowed(x2)) {
+ 				*((volatile uint32_t *)x2) = x3;
+-- 
+2.53.0
+

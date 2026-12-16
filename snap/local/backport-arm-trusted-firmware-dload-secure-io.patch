@@ -1,0 +1,65 @@
+From 4a7c8643ae04960de4301f0ee3a984b5cbc2636e Mon Sep 17 00:00:00 2001
+From: hliney <hliney@qti.qualcomm.com>
+Date: Wed, 28 Oct 2026 11:29:39 +0000
+Subject: [PATCH 8/8] fix(qti): don't fail to write dload mode register
+
+On the Lemans, Monaco and QCS615 platforms, setting download mode fails
+with "failed to set download mode: -22".  This is because the memmap
+address of TCSR_BOOT_MISC_DETECT is not in qti_secure_io_allowed_regs,
+so the secure IO read and write calls for it are rejected. Add the
+address to the array of each platform to prevent this error.
+
+Change-Id: Ic64eb22265b727b4abcf777ab3608653f910428f
+Signed-off-by: hliney <hliney@qti.qualcomm.com>
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+[backport to v2.15.0: Monaco is not in v2.15.0, its hunk is dropped]
+(cherry picked from commit 5620e8fb8be66638d2eac157e5ecf99d62ea1be3)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ plat/qti/hoya/lemans/inc/qti_secure_io_cfg.h | 2 ++
+ plat/qti/hoya/qcs615/inc/qti_secure_io_cfg.h | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/plat/qti/hoya/lemans/inc/qti_secure_io_cfg.h b/plat/qti/hoya/lemans/inc/qti_secure_io_cfg.h
+index 9d1bb958c..ce232451a 100644
+--- a/plat/qti/hoya/lemans/inc/qti_secure_io_cfg.h
++++ b/plat/qti/hoya/lemans/inc/qti_secure_io_cfg.h
+@@ -19,6 +19,7 @@
+ #define APPS_SMMU_STATS_SYNC_INV_TBU_ACK	0x150025DC
+ #define APPS_SMMU_SAFE_SEC_CFG			0x15002648
+ #define APPS_SMMU_MMU2QSS_AND_SAFE_WAIT_CNTR	0x15002670
++#define TCSR_BOOT_MISC_DETECT			0x1FD3000
+ 
+ static const uintptr_t qti_secure_io_allowed_regs[] = {
+ #if DEBUG
+@@ -29,6 +30,7 @@ static const uintptr_t qti_secure_io_allowed_regs[] = {
+ 	APPS_SMMU_STATS_SYNC_INV_TBU_ACK,
+ 	APPS_SMMU_SAFE_SEC_CFG,
+ 	APPS_SMMU_MMU2QSS_AND_SAFE_WAIT_CNTR,
++	TCSR_BOOT_MISC_DETECT,
+ };
+ 
+ #endif /* QTI_SECURE_IO_CFG_H */
+diff --git a/plat/qti/hoya/qcs615/inc/qti_secure_io_cfg.h b/plat/qti/hoya/qcs615/inc/qti_secure_io_cfg.h
+index 0bdef06e3..7f7dab3f7 100644
+--- a/plat/qti/hoya/qcs615/inc/qti_secure_io_cfg.h
++++ b/plat/qti/hoya/qcs615/inc/qti_secure_io_cfg.h
+@@ -18,6 +18,7 @@
+ #define APPS_SMMU_STATS_SYNC_INV_TBU_ACK     0x150025DC
+ #define APPS_SMMU_SAFE_SEC_CFG               0x15002644
+ #define APPS_SMMU_MMU2QSS_AND_SAFE_WAIT_CNTR 0x15002648
++#define TCSR_BOOT_MISC_DETECT                0x01FD3000
+ 
+ static const uintptr_t qti_secure_io_allowed_regs[] = {
+ #if DEBUG
+@@ -28,6 +29,7 @@ static const uintptr_t qti_secure_io_allowed_regs[] = {
+ 	APPS_SMMU_STATS_SYNC_INV_TBU_ACK,
+ 	APPS_SMMU_SAFE_SEC_CFG,
+ 	APPS_SMMU_MMU2QSS_AND_SAFE_WAIT_CNTR,
++	TCSR_BOOT_MISC_DETECT,
+ };
+ 
+ static const uintptr_t qti_secure_io_debug_allowed_regs[] = {
+-- 
+2.53.0
+

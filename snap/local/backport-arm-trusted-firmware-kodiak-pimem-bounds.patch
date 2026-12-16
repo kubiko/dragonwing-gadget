@@ -1,0 +1,38 @@
+From 2ce67214ee2166d3598271ee5e84d6c8fd32aeae Mon Sep 17 00:00:00 2001
+From: Jorge Ramirez-Ortiz <jorge.ramirez@oss.qualcomm.com>
+Date: Fri, 24 Apr 2026 14:47:24 +0200
+Subject: [PATCH 1/8] fix(kodiak): define PIMEM region boundaries
+
+Define QTI_PIMEM_BASE and QTI_PIMEM_LIMIT for the kodiak platform to
+enable the PIMEM overlap check in qti_mmap_add_dynamic_region(),
+preventing the IP-protected memory (TA execution area) from being
+mapped as non-secure.
+
+Change-Id: Iddfc210c8e2025308d0faa89b9be3ac6e524b808
+Signed-off-by: Jorge Ramirez-Ortiz <jorge.ramirez@oss.qualcomm.com>
+(cherry picked from commit e7b9aab2e555afe1b9b526b6cad25e63867bb009)
+Signed-off-by: Ondrej Kubik <ondrej.kubik@canonical.com>
+---
+ plat/qti/hoya/kodiak/inc/kodiak_def.h | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/plat/qti/hoya/kodiak/inc/kodiak_def.h b/plat/qti/hoya/kodiak/inc/kodiak_def.h
+index 63ece9d80..69b81f2ab 100644
+--- a/plat/qti/hoya/kodiak/inc/kodiak_def.h
++++ b/plat/qti/hoya/kodiak/inc/kodiak_def.h
+@@ -116,6 +116,12 @@
+ 
+ #define PLAT_MAX_PWR_LVL		3
+ 
++/*----------------------------------------------------------------------------*/
++/* IP protected memory (TA execution area)                                    */
++/*----------------------------------------------------------------------------*/
++#define QTI_PIMEM_BASE			0x1c000000
++#define QTI_PIMEM_LIMIT			0x20000000
++
+ /*****************************************************************************/
+ /* Memory mapped Generic timer interfaces  */
+ /*****************************************************************************/
+-- 
+2.53.0
+
