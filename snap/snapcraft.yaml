@@ -865,6 +865,13 @@ plugs:
         - ext4
       options:
         - rw
+  # Bluetooth firmware download disturbs the cold-boot calibration of the Wi-Fi
+  # in the same WCN6750, keep hci_uart from loading on its own
+  block-hci-uart:
+    interface: kernel-module-load
+    modules:
+      - name: hci_uart
+        load: denied
 
 slots:
   tee-plugins:
